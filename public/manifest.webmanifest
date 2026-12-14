@@ -1,0 +1,25 @@
+{
+  "name": "Resence Study — CCSU NEP Portal",
+  "short_name": "Resence Study",
+  "description": "CCSU NEP 2025-26 End-Semester Preparation for BCA & BBA — Syllabus, Notes, Model Papers & Lectures.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#fafaf9",
+  "theme_color": "#1b365d",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

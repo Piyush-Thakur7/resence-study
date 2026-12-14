@@ -16,7 +16,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|syllabus/|resources/|favicon\\.svg|icons\\.svg).*)",
+      "source": "/((?!assets/|syllabus/|resources/|icons/|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icons\\.svg).*)",
       "destination": "/index.html"
     }
   ]

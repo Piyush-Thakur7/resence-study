@@ -65,7 +65,7 @@ export function SubjectWorkspace({
   const syllabusFileName = `${subject.code.replace(/\s+/g, '_')}_CCSU_Syllabus.pdf`;
 
   return (
-    <section className="workspace">
+    <section className="workspace app-fade">
       <div className="workspace-topbar">
         <div>
           <button type="button" className="back-btn" onClick={onBack}>
@@ -375,6 +375,42 @@ export function SubjectWorkspace({
           </div>
         </div>
       )}
+
+      {/* Mobile Sticky Bottom Tab Bar */}
+      <nav className="mobile-bottom-nav" aria-label="Subject Sections">
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'videos' ? 'active' : ''}`}
+          onClick={() => onTabChange('videos')}
+        >
+          <PlayCircle size={18} />
+          <span>Videos</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'notes' ? 'active' : ''}`}
+          onClick={() => onTabChange('notes')}
+        >
+          <BookOpen size={18} />
+          <span>Notes</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'papers' ? 'active' : ''}`}
+          onClick={() => onTabChange('papers')}
+        >
+          <FileText size={18} />
+          <span>Papers</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item ${activeTab === 'guide' ? 'active' : ''}`}
+          onClick={() => onTabChange('guide')}
+        >
+          <Compass size={18} />
+          <span>Guide</span>
+        </button>
+      </nav>
 
       {/* View Syllabus First -> Download Inside Viewer Modal */}
       {syllabusModalOpen && (

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { GraduationCap, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
+import { ResenceLogo } from './ResenceLogo';
 import type { User } from 'firebase/auth';
 import {
   isFirebaseConfigured,
@@ -38,7 +39,7 @@ export function LoginGate({ onGuestContinue }: LoginGateProps) {
     <div className="auth-shell">
       <div className="auth-card">
         <div className="auth-kicker">
-          <GraduationCap size={16} /> CCSU NEP 2025–26
+          <ResenceLogo size={24} /> CCSU NEP Portal
         </div>
         <h1 className="auth-title">Resence Study</h1>
         <p className="auth-sub">
@@ -207,6 +208,26 @@ export function ProfileSetup({
               >
                 BBA NEP
               </button>
+            </div>
+          </div>
+
+          <div className="form-field">
+            <span>Admission Batch (Auto-selects Semester)</span>
+            <div className="pill-group">
+              {[
+                { label: '2026–29 (2026–27 Session)', sem: 1 },
+                { label: '2025–28 (2025–26 NEP)', sem: 3 },
+                { label: '2024–27 (5th Sem)', sem: 5 },
+              ].map((b) => (
+                <button
+                  key={b.label}
+                  type="button"
+                  className={`pill-btn ${semester === b.sem ? 'active' : ''}`}
+                  onClick={() => setSemester(b.sem)}
+                >
+                  {b.label}
+                </button>
+              ))}
             </div>
           </div>
 

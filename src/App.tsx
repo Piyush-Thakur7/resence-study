@@ -3,11 +3,13 @@ import type { User } from 'firebase/auth';
 import {
   ArrowRight,
   BookOpen,
+  Download,
   FileText,
   LogOut,
   PlayCircle,
   Search,
   User as UserIcon,
+  X,
 } from 'lucide-react';
 import {
   HONOURS_TRACK_LABELS,
@@ -25,6 +27,7 @@ import {
 } from './data/bbaSyllabus';
 import { SubjectWorkspace, type TabKey } from './components/SubjectWorkspace';
 import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
+import { ResenceLogo } from './components/ResenceLogo';
 import {
   getUserProfile,
   isFirebaseConfigured,
@@ -41,6 +44,11 @@ interface RouteState {
   tab: TabKey;
   spec: SpecializationKey;
   track: HonoursTrackKey;
+}
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
 const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide'];
@@ -108,6 +116,8 @@ export function App() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [guestMode, setGuestMode] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
 
   const initial = useMemo(() => parseRouteFromLocation(), []);
   const [degree, setDegree] = useState<DegreeKey>(initial.degree);
@@ -117,6 +127,16 @@ export function App() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initial.subjectId);
   const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
+
+  // Capture PWA Install Prompt
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallEvent(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
 
   // Firebase Auth listener
   useEffect(() => {
@@ -244,16 +264,6 @@ export function App() {
   const mainSubjects = semesterSubjects.filter((s) => s.category !== 'elective-or');
   const orSubjects = semesterSubjects.filter((s) => s.category === 'elective-or');
 
-  const years = [1, 2, 3, 4].map((yr) => {
-    const pair = activeSemesters.filter((s) => s.year === yr);
-    return {
-      year: yr,
-      label: pair[0].yearLabel,
-      exit: pair[0].exitMilestone,
-      sems: pair,
-    };
-  });
-
   if (!authReady || profileLoading) {
     return (
       <div className="auth-shell">
@@ -300,86 +310,122 @@ export function App() {
   return (
     <div>
       <header className="site-header">
-        <div className="container header-inner">
-          <div
-            style={{ cursor: 'pointer' }}
-            onClick={() => {
-              setQuery('');
-              navigate({ subjectId: null });
-            }}
-          >
-            <h1 className="brand-title">Resence Study</h1>
-            <p className="brand-sub">
-              CCSU NEP 2025–26 · {degree.toUpperCase()} End-Semester Preparation
-            </p>
-          </div>
-
-          <div className="header-right">
-            <div className="degree-switch" role="group" aria-label="Select Degree">
-              <button
-                type="button"
-                className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
-                onClick={() => {
-                  setQuery('');
-                  navigate({ degree: 'bca', subjectId: null });
-                }}
-              >
-                BCA NEP
-              </button>
-              <button
-                type="button"
-                className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
-                onClick={() => {
-                  setQuery('');
-                  navigate({ degree: 'bba', subjectId: null });
-                }}
-              >
-                BBA NEP
-              </button>
+        <div className="container">
+          <div className="pwa-header-row">
+            <div
+              className="brand-lockup"
+              onClick={() => {
+                setQuery('');
+                setSearchOpen(false);
+                navigate({ subjectId: null });
+              }}
+            >
+              <ResenceLogo size={30} />
+              <div>
+                <h1 className="brand-title-compact">Resence Study</h1>
+                <p className="brand-sub desktop-only-sub">
+                  CCSU NEP · {degree.toUpperCase()} · {selectedSem <= 2 ? '2026–27 Session' : '2025–26 Batch'}
+                </p>
+              </div>
             </div>
 
-            <div className="search-wrap">
-              <Search size={15} className="search-icon" />
-              <input
-                type="search"
-                className="search-input"
-                placeholder={`Search ${degree.toUpperCase()} subject or code…`}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  if (selectedSubjectId) navigate({ subjectId: null }, true);
-                }}
-              />
-            </div>
-
-            {user ? (
-              <>
+            <div className="header-actions">
+              <div className="degree-switch" role="group" aria-label="Select Degree">
                 <button
                   type="button"
-                  className="profile-chip"
-                  onClick={() => setEditingProfile(true)}
+                  className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
+                  onClick={() => {
+                    setQuery('');
+                    navigate({ degree: 'bca', subjectId: null });
+                  }}
                 >
-                  <UserIcon size={14} /> {firstName}
+                  BCA
                 </button>
+                <button
+                  type="button"
+                  className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
+                  onClick={() => {
+                    setQuery('');
+                    navigate({ degree: 'bba', subjectId: null });
+                  }}
+                >
+                  BBA
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setSearchOpen((o) => !o)}
+                aria-label="Search subjects"
+                title="Search subjects"
+              >
+                {searchOpen ? <X size={15} /> : <Search size={15} />}
+              </button>
+
+              {installEvent && (
                 <button
                   type="button"
                   className="icon-btn"
-                  onClick={() => signOutUser()}
-                  title="Sign out"
+                  onClick={async () => {
+                    await installEvent.prompt();
+                    setInstallEvent(null);
+                  }}
+                  title="Install Resence Study App"
                 >
-                  <LogOut size={14} />
+                  <Download size={15} />
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="profile-chip"
-                onClick={() => setGuestMode(false)}
-              >
-                <UserIcon size={14} /> Sign In
-              </button>
-            )}
+              )}
+
+              {user ? (
+                <>
+                  <button
+                    type="button"
+                    className="profile-chip"
+                    onClick={() => setEditingProfile(true)}
+                  >
+                    <UserIcon size={14} /> {firstName}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => signOutUser()}
+                    aria-label="Sign out"
+                    title="Sign out"
+                  >
+                    <LogOut size={14} />
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="profile-chip"
+                  onClick={() => setGuestMode(false)}
+                >
+                  <UserIcon size={14} /> Sign In
+                </button>
+              )}
+            </div>
           </div>
+
+          {searchOpen && (
+            <div className="mobile-search-drawer">
+              <div className="search-wrap" style={{ width: '100%' }}>
+                <Search size={15} className="search-icon" />
+                <input
+                  type="search"
+                  autoFocus
+                  className="search-input"
+                  placeholder={`Search ${degree.toUpperCase()} subject or code…`}
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    if (selectedSubjectId) navigate({ subjectId: null }, true);
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -396,13 +442,20 @@ export function App() {
             onBack={() => navigate({ sem: selectedSubject.semester, subjectId: null })}
           />
         ) : query.trim() ? (
-          <section className="sem-section">
+          <section className="sem-section app-fade">
             <div className="subjects-header">
               <h2 className="subjects-heading">
-                {degree.toUpperCase()} Search Results ({searchResults.length})
+                {degree.toUpperCase()} Results ({searchResults.length})
               </h2>
-              <button type="button" className="pill-btn" onClick={() => setQuery('')}>
-                Clear search
+              <button
+                type="button"
+                className="pill-btn"
+                onClick={() => {
+                  setQuery('');
+                  setSearchOpen(false);
+                }}
+              >
+                Clear
               </button>
             </div>
             {searchResults.length === 0 ? (
@@ -420,6 +473,7 @@ export function App() {
                     showSemTag
                     onOpen={() => {
                       setQuery('');
+                      setSearchOpen(false);
                       navigate({ degree, sem: sub.semester, subjectId: sub.id, tab: 'videos' });
                     }}
                   />
@@ -428,8 +482,8 @@ export function App() {
             )}
           </section>
         ) : (
-          <>
-            {/* Personalized Greeting Banner */}
+          <div className="app-fade">
+            {/* Compact Personalized Greeting Banner */}
             <section className="greeting-banner">
               <div>
                 <h2 className="greeting-title">
@@ -437,14 +491,14 @@ export function App() {
                 </h2>
                 <p className="greeting-sub">
                   {profile
-                    ? `Active Track: ${profile.degree.toUpperCase()} NEP · Semester ${profile.semester}${
+                    ? `${profile.degree.toUpperCase()} NEP · Sem ${profile.semester}${
                         profile.degree === 'bba' && profile.semester >= 5
                           ? ` · ${BBA_SPECIALIZATION_LABELS[profile.specialization] || profile.specialization}`
                           : profile.degree === 'bca' && profile.semester >= 3
                           ? ` · ${BCA_SPEC_LABELS[profile.specialization as SpecializationKey] || profile.specialization}`
                           : ''
                       }`
-                    : `Viewing ${degree.toUpperCase()} NEP · Semester ${semMeta.roman}. Sign in to save your personalized track.`}
+                    : `${degree.toUpperCase()} NEP · Sem ${semMeta.roman} · Sign in to save your track`}
                 </p>
               </div>
               {user && (
@@ -458,33 +512,26 @@ export function App() {
               )}
             </section>
 
-            {/* 4-Year / 8-Semester Selector */}
+            {/* Horizontal Semester Rail (Subjects visible immediately!) */}
             <section className="sem-section">
-              <p className="section-label">{degree.toUpperCase()} NEP · Select Year & Semester</p>
-              <div className="years-grid">
-                {years.map((y) => (
-                  <div key={y.year} className="year-group">
-                    <div className="year-meta">
-                      <span className="year-title">{y.label}</span>
-                      <span className="year-exit">{y.exit}</span>
-                    </div>
-                    <div className="sem-pair">
-                      {y.sems.map((s) => (
-                        <button
-                          key={s.sem}
-                          type="button"
-                          className={`sem-btn ${selectedSem === s.sem ? 'active' : ''}`}
-                          onClick={() => {
-                            setQuery('');
-                            navigate({ sem: s.sem, subjectId: null });
-                          }}
-                        >
-                          <span className="sem-btn-num">Sem {s.roman}</span>
-                          <span className="sem-btn-sub">{s.totalCredits} Credits</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              <div className="sem-rail" role="tablist" aria-label="Semesters">
+                {activeSemesters.map((s) => (
+                  <button
+                    key={s.sem}
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedSem === s.sem}
+                    className={`sem-rail-pill ${selectedSem === s.sem ? 'active' : ''}`}
+                    onClick={() => {
+                      setQuery('');
+                      navigate({ sem: s.sem, subjectId: null });
+                    }}
+                  >
+                    <span className="sem-rail-title">Sem {s.roman}</span>
+                    <span className="sem-rail-meta">
+                      Yr {s.year} · {s.totalCredits} Cr
+                    </span>
+                  </button>
                 ))}
               </div>
             </section>
@@ -494,7 +541,7 @@ export function App() {
               <section className="controls-panel">
                 {semMeta.hasHonoursTrack && (
                   <div className="control-row">
-                    <span className="control-title">4th Year Degree Track</span>
+                    <span className="control-title">4th Year Track</span>
                     <div className="pill-group">
                       {(['honours', 'honours-research'] as HonoursTrackKey[]).map((track) => (
                         <button
@@ -512,7 +559,7 @@ export function App() {
 
                 {degree === 'bca' && semMeta.hasSpecializations && semMeta.availableSpecs && (
                   <div className="control-row">
-                    <span className="control-title">Specialization Group</span>
+                    <span className="control-title">Specialization</span>
                     <div className="pill-group">
                       {semMeta.availableSpecs.map((spec) => (
                         <button
@@ -530,9 +577,9 @@ export function App() {
 
                 {degree === 'bba' && semMeta.hasSpecializations && (
                   <div className="control-row">
-                    <span className="control-title">BBA Specialization Streams (Sem V–VIII)</span>
-                    <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                      Finance · Marketing · HR · Business Analytics · International Business · SCM
+                    <span className="control-title">BBA Streams (Sem V–VIII)</span>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                      Finance · Marketing · HR · Analytics · IB · SCM
                     </span>
                   </div>
                 )}
@@ -540,14 +587,12 @@ export function App() {
             )}
 
             {/* Main Subjects */}
-            <section style={{ marginTop: '10px' }}>
+            <section style={{ marginTop: '6px' }}>
               <div className="subjects-header">
                 <h2 className="subjects-heading">
-                  {degree.toUpperCase()} Semester {semMeta.roman} Subjects
+                  {degree.toUpperCase()} Sem {semMeta.roman} Subjects
                 </h2>
-                <span className="subjects-note">
-                  Click any subject for Lectures, In-Site Notes, Model Papers & Syllabus
-                </span>
+                <span className="subjects-note">{semMeta.exitMilestone}</span>
               </div>
 
               <div className="subjects-grid">
@@ -568,14 +613,11 @@ export function App() {
                 <div className="or-block">
                   <div className="or-header">
                     <div>
-                      <span className="or-tag">OR / Elective Options</span>
-                      <span style={{ marginLeft: '10px', fontSize: '0.88rem', fontWeight: 600 }}>
+                      <span className="or-tag">OR / Elective</span>
+                      <span style={{ marginLeft: '10px', fontSize: '0.86rem', fontWeight: 600 }}>
                         {orSubjects[0].orGroupLabel}
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                      Select the subject you opted for
-                    </span>
                   </div>
                   <div className="subjects-grid" style={{ marginBottom: 0 }}>
                     {orSubjects.map((sub) => (
@@ -592,13 +634,13 @@ export function App() {
                 </div>
               )}
             </section>
-          </>
+          </div>
         )}
       </main>
 
       <footer className="container site-footer">
-        <span>Resence Study · CCSU NEP 2025–26 (BCA & BBA)</span>
-        <span>View syllabus before downloading · Notes & Model Papers read-only in portal</span>
+        <span>Resence Study PWA · CCSU NEP 2025–26</span>
+        <span>View syllabus before downloading · Notes & Model Papers read-only</span>
       </footer>
     </div>
   );
