@@ -622,3 +622,135 @@ a {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* Full-Screen Extended Viewer */
+.viewer-shell.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  background: #f4f4f2;
+}
+
+.viewer-shell.fullscreen .viewer-canvas-area {
+  flex: 1;
+  max-height: none;
+  padding: 24px;
+}
+
+/* Syllabus Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(20, 20, 19, 0.55);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: min(980px, 100%);
+  max-height: 92vh;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.modal-body {
+  padding: 16px;
+  overflow: auto;
+}
+
+/* Video Cards (No Auto-Open) */
+.video-cards-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.video-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  flex-wrap: wrap;
+}
+
+.video-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.vbadge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.vbadge.oneshot {
+  background: var(--warm-tag);
+  color: var(--warm-tag-ink);
+  border-color: transparent;
+}
+
+.vbadge.playlist {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+
+.video-player-box {
+  margin-bottom: 18px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+
+.video-player-box.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  margin: 0;
+  border-radius: 0;
+  background: #0d0d0d;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 20px;
+}
+
+.video-player-box.fullscreen .video-frame-wrap {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto 12px;
+}

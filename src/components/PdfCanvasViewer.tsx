@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import { ChevronLeft, ChevronRight, Lock, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Lock,
+  Maximize2,
+  Minimize2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -15,13 +24,20 @@ export interface ViewOnlyDoc {
 
 interface PdfCanvasViewerProps {
   docs: ViewOnlyDoc[];
+  allowDownload?: boolean;
+  downloadFileName?: string;
 }
 
-export function PdfCanvasViewer({ docs }: PdfCanvasViewerProps) {
+export function PdfCanvasViewer({
+  docs,
+  allowDownload = false,
+  downloadFileName,
+}: PdfCanvasViewerProps) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [numPages, setNumPages] = useState(0);
   const [pageNum, setPageNum] = useState(1);
   const [scale, setScale] = useState(1.25);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -32,6 +48,15 @@ export function PdfCanvasViewer({ docs }: PdfCanvasViewerProps) {
   useEffect(() => {
     setSelectedIdx(0);
   }, [docs]);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (!activeDoc) return;
@@ -92,7 +117,7 @@ export function PdfCanvasViewer({ docs }: PdfCanvasViewerProps) {
       cancelled = true;
       if (renderTask) renderTask.cancel();
     };
-  }, [numPages, pageNum, scale, activeDoc]);
+  }, [numPages, pageNum, scale, activeDoc, isFullscreen]);
 
   if (!activeDoc) return null;
 
@@ -114,9 +139,13 @@ export function PdfCanvasViewer({ docs }: PdfCanvasViewerProps) {
       )}
 
       <div
-        className="viewer-shell"
-        onContextMenu={(e) => e.preventDefault()}
-        onDragStart={(e) => e.preventDefault()}
+        className={`viewer-shell ${isFullscreen ? 'fullscreen' : ''}`}
+        onContextMenu={(e) => {
+          if (!allowDownload) e.preventDefault();
+        }}
+        onDragStart={(e) => {
+          if (!allowDownload) e.preventDefault();
+        }}
       >
         <div className="viewer-toolbar">
           <div className="viewer-controls">
@@ -143,9 +172,20 @@ export function PdfCanvasViewer({ docs }: PdfCanvasViewerProps) {
             </button>
           </div>
 
-          <span className="view-only-notice">
-            <Lock size={13} /> Read-only inside portal
-          </span>
+          {!allowDownload ? (
+            <span className="view-only-notice">
+              <Lock size={13} /> Read-only inside portal
+            </span>
+          ) : (
+            <a
+              href={activeDoc.url}
+              download={downloadFileName || 'CCSU_Syllabus.pdf'}
+              className="download-syllabus-btn"
+              style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+            >
+              <Download size={14} /> Download Syllabus
+            </a>
+          )}
 
           <div className="viewer-controls">
             <button
@@ -162,10 +202,19 @@ export function PdfCanvasViewer({ docs }: PdfCanvasViewerProps) {
             <button
               type="button"
               className="icon-btn"
-              onClick={() => setScale((s) => Math.min(2.2, +(s + 0.15).toFixed(2)))}
+              onClick={() => setScale((s) => Math.min(2.4, +(s + 0.15).toFixed(2)))}
               aria-label="Zoom in"
             >
               <ZoomIn size={15} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setIsFullscreen((f) => !f)}
+              aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+              title={isFullscreen ? 'Exit Full Screen (Esc)' : 'Full Screen View'}
+            >
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
           </div>
         </div>

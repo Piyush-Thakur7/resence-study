@@ -1,38 +1,68 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   Compass,
   Download,
   ExternalLink,
+  Eye,
   FileText,
+  Maximize2,
+  Minimize2,
   PlayCircle,
+  X,
 } from 'lucide-react';
 import type { SubjectItem } from '../data/syllabus';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
 
+export type TabKey = 'videos' | 'notes' | 'papers' | 'guide';
+
 interface SubjectWorkspaceProps {
   subject: SubjectItem;
   semesterRoman: string;
+  activeTab: TabKey;
+  onTabChange: (tab: TabKey) => void;
   onBack: () => void;
 }
-
-type TabKey = 'videos' | 'notes' | 'papers' | 'guide';
 
 export function SubjectWorkspace({
   subject,
   semesterRoman,
+  activeTab,
+  onTabChange,
   onBack,
 }: SubjectWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<TabKey>(
-    subject.videos.length > 0 ? 'videos' : 'notes'
-  );
-  const [activeVideoIdx, setActiveVideoIdx] = useState(0);
+  const [selectedVideoIdx, setSelectedVideoIdx] = useState<number | null>(null);
+  const [videoFullscreen, setVideoFullscreen] = useState(false);
+  const [syllabusModalOpen, setSyllabusModalOpen] = useState(false);
 
-  const activeVideo = subject.videos[activeVideoIdx] ?? subject.videos[0];
-  const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-    subject.youtubeSearchQuery
+  // Reset player & modal when switching subjects
+  useEffect(() => {
+    setSelectedVideoIdx(null);
+    setVideoFullscreen(false);
+    setSyllabusModalOpen(false);
+  }, [subject.id]);
+
+  // Esc closes video fullscreen or syllabus modal
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (videoFullscreen) setVideoFullscreen(false);
+        else if (syllabusModalOpen) setSyllabusModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [videoFullscreen, syllabusModalOpen]);
+
+  const activeVideo =
+    selectedVideoIdx !== null ? subject.videos[selectedVideoIdx] ?? null : null;
+
+  const ytWholeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+    `${subject.title} one shot full syllabus ${subject.youtubeSearchQuery}`
   )}`;
+
+  const syllabusFileName = `${subject.code.replace(/\s+/g, '_')}_CCSU_Syllabus.pdf`;
 
   return (
     <section className="workspace">
@@ -58,15 +88,15 @@ export function SubjectWorkspace({
           </p>
         </div>
 
-        {/* Top-Right Corner: Official CCSU Syllabus Download ONLY */}
-        <a
-          href={subject.syllabusPdf}
-          download={`${subject.code.replace(/\s+/g, '_')}_CCSU_Syllabus.pdf`}
+        {/* Top-Right Corner: View Syllabus First (Download inside viewer) */}
+        <button
+          type="button"
           className="download-syllabus-btn"
+          onClick={() => setSyllabusModalOpen(true)}
         >
-          <Download size={16} />
-          Download Syllabus
-        </a>
+          <Eye size={16} />
+          View Syllabus
+        </button>
       </div>
 
       <div className="tabs-bar" role="tablist">
@@ -75,7 +105,7 @@ export function SubjectWorkspace({
           role="tab"
           aria-selected={activeTab === 'videos'}
           className={`tab-btn ${activeTab === 'videos' ? 'active' : ''}`}
-          onClick={() => setActiveTab('videos')}
+          onClick={() => onTabChange('videos')}
         >
           <PlayCircle size={16} /> Videos
         </button>
@@ -84,7 +114,7 @@ export function SubjectWorkspace({
           role="tab"
           aria-selected={activeTab === 'notes'}
           className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
-          onClick={() => setActiveTab('notes')}
+          onClick={() => onTabChange('notes')}
         >
           <BookOpen size={16} /> End-Sem Notes
         </button>
@@ -93,7 +123,7 @@ export function SubjectWorkspace({
           role="tab"
           aria-selected={activeTab === 'papers'}
           className={`tab-btn ${activeTab === 'papers' ? 'active' : ''}`}
-          onClick={() => setActiveTab('papers')}
+          onClick={() => onTabChange('papers')}
         >
           <FileText size={16} /> Model Papers
         </button>
@@ -102,7 +132,7 @@ export function SubjectWorkspace({
           role="tab"
           aria-selected={activeTab === 'guide'}
           className={`tab-btn ${activeTab === 'guide' ? 'active' : ''}`}
-          onClick={() => setActiveTab('guide')}
+          onClick={() => onTabChange('guide')}
         >
           <Compass size={16} /> Exam Guide
         </button>
@@ -110,22 +140,47 @@ export function SubjectWorkspace({
 
       {activeTab === 'videos' && (
         <div className="panel-card">
-          {activeVideo ? (
-            <>
-              {subject.videos.length > 1 && (
-                <div className="video-list">
-                  {subject.videos.map((v, i) => (
-                    <button
-                      key={v.embedUrl}
-                      type="button"
-                      className={`pill-btn ${i === activeVideoIdx ? 'active' : ''}`}
-                      onClick={() => setActiveVideoIdx(i)}
-                    >
-                      {v.title}
-                    </button>
-                  ))}
+          {activeVideo && (
+            <div className={`video-player-box ${videoFullscreen ? 'fullscreen' : ''}`}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '10px',
+                  marginBottom: '10px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div>
+                  <strong style={{ fontSize: '0.95rem' }}>{activeVideo.title}</strong>
+                  <span style={{ marginLeft: '8px', fontSize: '0.8rem', opacity: 0.8 }}>
+                    ({activeVideo.videoType} · {activeVideo.coverage})
+                  </span>
                 </div>
-              )}
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setVideoFullscreen((f) => !f)}
+                    title={videoFullscreen ? 'Exit Full Screen (Esc)' : 'Full Screen Video'}
+                  >
+                    {videoFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => {
+                      setVideoFullscreen(false);
+                      setSelectedVideoIdx(null);
+                    }}
+                    title="Close Player"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+
               <div className="video-frame-wrap">
                 <iframe
                   src={activeVideo.embedUrl}
@@ -134,43 +189,106 @@ export function SubjectWorkspace({
                   allowFullScreen
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                <div>
-                  <strong style={{ fontSize: '0.95rem' }}>{activeVideo.title}</strong>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                    By {activeVideo.creator}
-                    {activeVideo.note ? ` · ${activeVideo.note}` : ''}
-                  </div>
-                </div>
-                <a
-                  href={ytSearchUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pill-btn"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                  More Topic Lectures <ExternalLink size={13} />
-                </a>
-              </div>
-            </>
-          ) : (
-            <div style={{ padding: '12px 0' }}>
-              <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>
-                Recommended Video Lectures
-              </h3>
-              <p style={{ margin: '0 0 14px', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-                Curated topic search for <strong>{subject.title}</strong> aligned with CCSU NEP syllabus:
-              </p>
-              <a
-                href={ytSearchUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="download-syllabus-btn"
-              >
-                <PlayCircle size={16} /> Find Lectures on YouTube
-              </a>
             </div>
           )}
+
+          <div style={{ marginBottom: '14px' }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem' }}>
+              Syllabus-Aligned Video Lectures
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
+              Videos do not auto-open. Pick a <strong>One-Shot</strong> or{' '}
+              <strong>Lecture-Wise Playlist</strong> based on what you want to cover.
+            </p>
+          </div>
+
+          <div className="video-cards-grid">
+            {subject.videos.map((v, idx) => (
+              <div key={v.embedUrl} className="video-card">
+                <div style={{ flex: '1 1 320px' }}>
+                  <div className="video-badges">
+                    <span
+                      className={`vbadge ${
+                        v.videoType === 'One-Shot' ? 'oneshot' : 'playlist'
+                      }`}
+                    >
+                      {v.videoType}
+                    </span>
+                    <span className="vbadge">{v.coverage}</span>
+                  </div>
+                  <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>{v.title}</div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                    {v.creator} · Covers: {v.topicsCovered}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="download-syllabus-btn"
+                  style={{ padding: '8px 14px', fontSize: '0.82rem' }}
+                  onClick={() => setSelectedVideoIdx(idx)}
+                >
+                  <PlayCircle size={15} />
+                  {selectedVideoIdx === idx ? 'Playing Above' : 'Watch Inside Portal'}
+                </button>
+              </div>
+            ))}
+
+            {/* Whole-Syllabus One-Shot Search Card */}
+            <div className="video-card">
+              <div style={{ flex: '1 1 320px' }}>
+                <div className="video-badges">
+                  <span className="vbadge oneshot">One-Shot Search</span>
+                  <span className="vbadge">Whole Syllabus</span>
+                </div>
+                <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>
+                  {subject.title} — Complete One-Shot Lectures
+                </div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                  Topic query: {subject.youtubeSearchQuery}
+                </div>
+              </div>
+              <a
+                href={ytWholeSearchUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="pill-btn"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                Open Lectures <ExternalLink size={13} />
+              </a>
+            </div>
+
+            {/* Unit-Wise Coverage Cards */}
+            {subject.unitNotes.map((u) => {
+              const unitSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+                `${subject.title} ${u.unit} ${u.topics.slice(0, 70)}`
+              )}`;
+              return (
+                <div key={u.unit} className="video-card">
+                  <div style={{ flex: '1 1 320px' }}>
+                    <div className="video-badges">
+                      <span className="vbadge playlist">Unit-Wise Lectures</span>
+                      <span className="vbadge">{u.unit}</span>
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>{u.unit}</div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                      Topics: {u.topics}
+                    </div>
+                  </div>
+                  <a
+                    href={unitSearchUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="pill-btn"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    Unit Lectures <ExternalLink size={13} />
+                  </a>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -181,7 +299,7 @@ export function SubjectWorkspace({
               <h3 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>
                 In-Site End-Sem Notes Reader
               </h3>
-              <PdfCanvasViewer docs={subject.noteDocs} />
+              <PdfCanvasViewer docs={subject.noteDocs} allowDownload={false} />
             </div>
           )}
 
@@ -206,9 +324,9 @@ export function SubjectWorkspace({
           {subject.modelPaperDocs && subject.modelPaperDocs.length > 0 && (
             <div className="panel-card">
               <h3 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>
-                CCSU Model Papers (Read-Only Inside Portal)
+                CCSU Model Papers & Question Bank (Read-Only Inside Portal)
               </h3>
-              <PdfCanvasViewer docs={subject.modelPaperDocs} />
+              <PdfCanvasViewer docs={subject.modelPaperDocs} allowDownload={false} />
             </div>
           )}
 
@@ -254,6 +372,56 @@ export function SubjectWorkspace({
                 <li key={tip}>{tip}</li>
               ))}
             </ul>
+          </div>
+        </div>
+      )}
+
+      {/* View Syllabus First -> Download Inside Viewer Modal */}
+      {syllabusModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSyllabusModalOpen(false);
+          }}
+        >
+          <div className="modal-card">
+            <div className="modal-header">
+              <div>
+                <strong style={{ fontSize: '1rem' }}>
+                  {subject.code} — Official CCSU Syllabus
+                </strong>
+                <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                  {subject.semester >= 5
+                    ? 'Extracted from CCSU BCA 2025–26 Official Course Structure'
+                    : 'Extracted directly from CCSU BCA 2025–26 Syllabus PDF'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <a
+                  href={subject.syllabusPdf}
+                  download={syllabusFileName}
+                  className="download-syllabus-btn"
+                  style={{ padding: '7px 13px', fontSize: '0.8rem' }}
+                >
+                  <Download size={14} /> Download PDF
+                </a>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setSyllabusModalOpen(false)}
+                  aria-label="Close Syllabus Viewer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="modal-body">
+              <PdfCanvasViewer
+                docs={[{ title: `${subject.code} Syllabus`, url: subject.syllabusPdf }]}
+                allowDownload={true}
+                downloadFileName={syllabusFileName}
+              />
+            </div>
           </div>
         </div>
       )}

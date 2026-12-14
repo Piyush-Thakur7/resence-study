@@ -7,6 +7,9 @@ export interface VideoResource {
   title: string;
   creator: string;
   embedUrl: string;
+  videoType: 'One-Shot' | 'Lecture-Wise Playlist';
+  coverage: string;
+  topicsCovered: string;
   note?: string;
 }
 
@@ -76,7 +79,7 @@ export const SEMESTERS: SemesterMeta[] = [
 const pl = (listId: string) => `https://www.youtube-nocookie.com/embed/videoseries?list=${listId}`;
 const vid = (videoId: string) => `https://www.youtube-nocookie.com/embed/${videoId}`;
 
-export const SUBJECTS: SubjectItem[] = [
+const RAW_SUBJECTS: SubjectItem[] = [
   // ================= SEMESTER I =================
   {
     id: 'bca-1001t',
@@ -89,7 +92,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 1,
     category: 'core',
     videos: [
-      { title: 'Engineering & Discrete Mathematics Playlist', creator: 'Dr. Gajendra Purohit', embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E') },
+      {
+        title: 'Engineering & Discrete Mathematics Playlist',
+        creator: 'Dr. Gajendra Purohit',
+        embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Unit-Wise (All Units)',
+        topicsCovered: 'Sets, Relations, Matrices, Rank, Eigenvalues, Cayley-Hamilton & Recurrence.',
+      },
     ],
     youtubeSearchQuery: 'Discrete Mathematics Matrices Sets Relations Functions BCA',
     unitNotes: [
@@ -118,7 +128,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 1,
     category: 'core',
     videos: [
-      { title: 'Computer Organization & Architecture (COA)', creator: 'Gate Smashers', embedUrl: pl('PLUDPUBNI7KL8vW9Zl_0_2-mG7R5yXW5G9') },
+      {
+        title: 'Computer Organization & Architecture (COA)',
+        creator: 'Gate Smashers',
+        embedUrl: pl('PLUDPUBNI7KL8vW9Zl_0_2-mG7R5yXW5G9'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'Digital Logic, Booth Multiplication, Addressing Modes, Cache Mapping & DMA.',
+      },
     ],
     youtubeSearchQuery: 'Computer Architecture Booth algorithm DMA Cache memory Gate Smashers',
     unitNotes: [
@@ -171,7 +188,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 1,
     category: 'core',
     videos: [
-      { title: 'C Programming Complete Tutorials', creator: "Jenny's Lectures CS IT", embedUrl: pl('PLdo5W4Nhv31a8UcMN9-35ghv8qyFWD9_S') },
+      {
+        title: 'C Programming Complete Tutorials',
+        creator: "Jenny's Lectures CS IT",
+        embedUrl: pl('PLdo5W4Nhv31a8UcMN9-35ghv8qyFWD9_S'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'Flowcharts, Loops, Functions, Recursion, Arrays, Pointers, Structures & File I/O.',
+      },
     ],
     youtubeSearchQuery: 'C programming flowcharts loops arrays pointers Jenny Lectures',
     unitNotes: [
@@ -257,7 +281,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 2,
     category: 'core',
     videos: [
-      { title: 'Numerical Methods & Optimization', creator: 'Dr. Gajendra Purohit', embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E') },
+      {
+        title: 'Numerical Methods & Optimization',
+        creator: 'Dr. Gajendra Purohit',
+        embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Unit-Wise (Unit 1–4)',
+        topicsCovered: 'Proofs, Bisection, Newton-Raphson, Interpolation, Integration & LPP.',
+      },
     ],
     youtubeSearchQuery: 'Mathematical Foundation Numerical Methods Proofs BCA Sem 2',
     unitNotes: [
@@ -279,7 +310,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 2,
     category: 'core',
     videos: [
-      { title: 'Data Structures & Algorithms (DSA)', creator: "Jenny's Lectures CS IT", embedUrl: pl('PLdo5W4Nhv31bbKJzrsKfMpo_grxuLl8LU') },
+      {
+        title: 'Data Structures & Algorithms (DSA)',
+        creator: "Jenny's Lectures CS IT",
+        embedUrl: pl('PLdo5W4Nhv31bbKJzrsKfMpo_grxuLl8LU'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'Arrays, Sorting, Stacks, Queues, Linked Lists, Trees, AVL, Hashing & Graphs.',
+      },
     ],
     youtubeSearchQuery: 'Data Structures Linked List Stack Queue Trees Graphs Jenny Lectures',
     unitNotes: [
@@ -309,7 +347,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 2,
     category: 'core',
     videos: [
-      { title: 'Operating System Complete Playlist', creator: 'Gate Smashers', embedUrl: pl('PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p') },
+      {
+        title: 'Operating System Complete Playlist',
+        creator: 'Gate Smashers',
+        embedUrl: pl('PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'Processes, CPU Scheduling, Semaphores, Banker’s Algorithm, Paging & Disk Scheduling.',
+      },
     ],
     youtubeSearchQuery: 'Operating Systems CPU Scheduling Bankers Algorithm Paging Gate Smashers',
     unitNotes: [
@@ -339,7 +384,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 2,
     category: 'core',
     videos: [
-      { title: 'Java & OOP Complete Course', creator: 'Apna College', embedUrl: pl('PLfqMhTWNBTe137I_EPQd34TsgV6IO55pt') },
+      {
+        title: 'Java & OOP Complete Course',
+        creator: 'Apna College',
+        embedUrl: pl('PLfqMhTWNBTe137I_EPQd34TsgV6IO55pt'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'JVM, Classes, Inheritance, Interfaces, Packages, Exceptions & Multithreading.',
+      },
     ],
     youtubeSearchQuery: 'OOP using Java Inheritance Interface Packages Exception Handling',
     unitNotes: [
@@ -408,7 +460,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 3,
     category: 'core',
     videos: [
-      { title: 'Probability & Statistics Complete Playlist', creator: 'Dr. Gajendra Purohit', embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E') },
+      {
+        title: 'Probability & Statistics Complete Playlist',
+        creator: 'Dr. Gajendra Purohit',
+        embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'Mean/SD, Correlation, Regression, Bayes, Binomial/Poisson/Normal & Chi-Square.',
+      },
     ],
     youtubeSearchQuery: 'Probability and Statistics Mean Median SD Correlation Regression Chi Square',
     noteDocs: [
@@ -456,7 +515,10 @@ export const SUBJECTS: SubjectItem[] = [
         title: 'DBMS Complete One-Shot Lecture',
         creator: 'YouTube Exam One-Shot',
         embedUrl: vid('YRnjGeQbsHQ'),
-        note: 'Covers ER model, Relational Algebra, SQL, Normalization, Transactions & Indexing.',
+        videoType: 'One-Shot',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'ER Model, Relational Algebra, SQL, Normalization (1NF–BCNF), ACID, 2PL & B+ Trees.',
+        note: 'Complete end-semester revision in one video.',
       },
     ],
     youtubeSearchQuery: 'DBMS Normalization BCNF ACID Transactions 2PL SQL Gate Smashers',
@@ -498,7 +560,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 3,
     category: 'core',
     videos: [
-      { title: 'Software Engineering Complete Playlist', creator: 'Gate Smashers', embedUrl: pl('PLxCzCOWd7aiEed7SKZBnC6ypFDWYLRvB2') },
+      {
+        title: 'Software Engineering Complete Playlist',
+        creator: 'Gate Smashers',
+        embedUrl: pl('PLxCzCOWd7aiEed7SKZBnC6ypFDWYLRvB2'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'SDLC Models, SRS, Cohesion/Coupling, DFD, COCOMO & Software Testing.',
+      },
     ],
     youtubeSearchQuery: 'Software Engineering SDLC Waterfall Spiral COCOMO Testing Gate Smashers',
     noteDocs: [
@@ -594,7 +663,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 3,
     category: 'core',
     videos: [
-      { title: 'Python Complete Playlist', creator: 'CodeWithHarry', embedUrl: pl('PLu0W_9lII9agwh1XjRt242xIpHhPT2llg') },
+      {
+        title: 'Python Complete Playlist',
+        creator: 'CodeWithHarry',
+        embedUrl: pl('PLu0W_9lII9agwh1XjRt242xIpHhPT2llg'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'Core Python, Lists/Tuples/Dicts, File I/O, Exceptions, Tkinter GUI & Matplotlib.',
+      },
     ],
     youtubeSearchQuery: 'Python Programming Lists Tuples Dictionaries Tkinter Matplotlib CodeWithHarry',
     unitNotes: [
@@ -725,7 +801,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 4,
     category: 'core',
     videos: [
-      { title: 'Computer Networks Complete Playlist', creator: 'Gate Smashers', embedUrl: pl('PLxCzCOWd7aiGFBD2-2joCpWOLUrDLvVV_') },
+      {
+        title: 'Computer Networks Complete Playlist',
+        creator: 'Gate Smashers',
+        embedUrl: pl('PLxCzCOWd7aiGFBD2-2joCpWOLUrDLvVV_'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'OSI/TCP-IP, Error Control, IPv4 Subnetting, Routing, TCP/UDP & DNS/HTTP.',
+      },
     ],
     youtubeSearchQuery: 'Computer Networks OSI TCP IP Subnetting Routing Gate Smashers',
     unitNotes: [
@@ -749,7 +832,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 4,
     category: 'core',
     videos: [
-      { title: 'Design & Analysis of Algorithms (DAA)', creator: 'Gate Smashers', embedUrl: pl('PLxCzCOWd7aiHcmS4i14bI0VrMbZTUvlTa') },
+      {
+        title: 'Design & Analysis of Algorithms (DAA)',
+        creator: 'Gate Smashers',
+        embedUrl: pl('PLxCzCOWd7aiHcmS4i14bI0VrMbZTUvlTa'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'Master Theorem, Greedy, Dynamic Programming, Backtracking & NP-Completeness.',
+      },
     ],
     youtubeSearchQuery: 'DAA Divide Conquer Greedy Dynamic Programming Dijkstra Knapsack Gate Smashers',
     unitNotes: [
@@ -775,7 +865,14 @@ export const SUBJECTS: SubjectItem[] = [
     semester: 4,
     category: 'core',
     videos: [
-      { title: 'Artificial Intelligence Complete Playlist', creator: 'Gate Smashers', embedUrl: pl('PLUDPUBNI7KL7h78p_092U2Hlq43d7cW9d') },
+      {
+        title: 'Artificial Intelligence Complete Playlist',
+        creator: 'Gate Smashers',
+        embedUrl: pl('PLUDPUBNI7KL7h78p_092U2Hlq43d7cW9d'),
+        videoType: 'Lecture-Wise Playlist',
+        coverage: 'Whole Syllabus (Unit 1–4)',
+        topicsCovered: 'Uninformed/Informed Search, A*, Minimax, Alpha-Beta, FOPL & Expert Systems.',
+      },
     ],
     youtubeSearchQuery: 'Artificial Intelligence A* Search Alpha Beta Pruning Predicate Logic Gate Smashers',
     unitNotes: [
@@ -1599,3 +1696,32 @@ export const SUBJECTS: SubjectItem[] = [
     expectedQuestions: ['Final Research Defense: Hypothesis, methodology, results, and publication readiness.'],
   },
 ];
+
+const CUSTOM_PDF_SUBJECTS = new Set(['bca-3001t', 'bca-3002t', 'bca-3003t', 'bca-3008c']);
+
+function normalizeResourceCode(sub: SubjectItem): string {
+  if (sub.id === 'bca-1005t-nptel') return 'BCA1005T';
+  return sub.code.replace(/\s+/g, '').replace('P-', '');
+}
+
+export const SUBJECTS: SubjectItem[] = RAW_SUBJECTS.map((sub) => {
+  if (CUSTOM_PDF_SUBJECTS.has(sub.id)) return sub;
+  const rCode = normalizeResourceCode(sub);
+  return {
+    ...sub,
+    noteDocs:
+      sub.noteDocs ?? [
+        {
+          title: `${sub.code} End-Sem Notes`,
+          url: `/resources/sem${sub.semester}/${rCode}_EndSem_Notes.pdf`,
+        },
+      ],
+    modelPaperDocs:
+      sub.modelPaperDocs ?? [
+        {
+          title: `${sub.code} Model Paper & Question Bank`,
+          url: `/resources/sem${sub.semester}/${rCode}_Model_Paper_QB.pdf`,
+        },
+      ],
+  };
+});

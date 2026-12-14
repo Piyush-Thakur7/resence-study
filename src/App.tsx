@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, PlayCircle, Search, FileText } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowRight, BookOpen, FileText, PlayCircle, Search } from 'lucide-react';
 import {
   HONOURS_TRACK_LABELS,
   SEMESTERS,
@@ -9,21 +9,134 @@ import {
   type SpecializationKey,
   type SubjectItem,
 } from './data/syllabus';
-import { SubjectWorkspace } from './components/SubjectWorkspace';
+import { SubjectWorkspace, type TabKey } from './components/SubjectWorkspace';
+
+interface RouteState {
+  sem: number;
+  subjectId: string | null;
+  tab: TabKey;
+  spec: SpecializationKey;
+  track: HonoursTrackKey;
+}
+
+const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide'];
+const VALID_SPECS: SpecializationKey[] = ['group-a', 'group-b', 'group-c'];
+const VALID_TRACKS: HonoursTrackKey[] = ['honours', 'honours-research'];
+
+function parseRouteFromLocation(): RouteState {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+
+  let sem = 3;
+  let subjectId: string | null = null;
+
+  const parts = path.split('/').filter(Boolean);
+  if (parts[0] === 'sem' && parts[1]) {
+    const parsedSem = Number(parts[1]);
+    if (parsedSem >= 1 && parsedSem <= 8) sem = parsedSem;
+    if (parts[2]) subjectId = parts[2];
+  }
+
+  const rawTab = params.get('tab') as TabKey | null;
+  const tab: TabKey = rawTab && VALID_TABS.includes(rawTab) ? rawTab : 'videos';
+
+  const rawSpec = params.get('spec') as SpecializationKey | null;
+  const spec: SpecializationKey =
+    rawSpec && VALID_SPECS.includes(rawSpec) ? rawSpec : 'group-a';
+
+  const rawTrack = params.get('track') as HonoursTrackKey | null;
+  const track: HonoursTrackKey =
+    rawTrack && VALID_TRACKS.includes(rawTrack) ? rawTrack : 'honours';
+
+  return { sem, subjectId, tab, spec, track };
+}
+
+function buildUrl(next: RouteState): string {
+  const params = new URLSearchParams();
+  if (next.spec !== 'group-a') params.set('spec', next.spec);
+  if (next.track !== 'honours') params.set('track', next.track);
+  if (next.subjectId && next.tab !== 'videos') params.set('tab', next.tab);
+
+  const base = next.subjectId
+    ? `/sem/${next.sem}/${next.subjectId}`
+    : `/sem/${next.sem}`;
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
 
 export function App() {
-  const [selectedSem, setSelectedSem] = useState<number>(3);
-  const [selectedSpec, setSelectedSpec] = useState<SpecializationKey>('group-a');
-  const [honoursTrack, setHonoursTrack] = useState<HonoursTrackKey>('honours');
-  const [selectedSubject, setSelectedSubject] = useState<SubjectItem | null>(null);
+  const initial = useMemo(() => parseRouteFromLocation(), []);
+  const [selectedSem, setSelectedSem] = useState<number>(initial.sem);
+  const [selectedSpec, setSelectedSpec] = useState<SpecializationKey>(initial.spec);
+  const [honoursTrack, setHonoursTrack] = useState<HonoursTrackKey>(initial.track);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initial.subjectId);
+  const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
+
+  // Sync URL on initial load if at root "/" so Back button always has an anchor
+  useEffect(() => {
+    if (window.location.pathname === '/' || window.location.pathname === '') {
+      const url = buildUrl({
+        sem: selectedSem,
+        subjectId: selectedSubjectId,
+        tab: activeTab,
+        spec: selectedSpec,
+        track: honoursTrack,
+      });
+      window.history.replaceState(null, '', url);
+    }
+  }, []);
+
+  // Listen to Browser Back / Forward buttons
+  useEffect(() => {
+    const onPopState = () => {
+      const r = parseRouteFromLocation();
+      setSelectedSem(r.sem);
+      setSelectedSubjectId(r.subjectId);
+      setActiveTab(r.tab);
+      setSelectedSpec(r.spec);
+      setHonoursTrack(r.track);
+      setQuery('');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback(
+    (patch: Partial<RouteState>, replace = false) => {
+      const next: RouteState = {
+        sem: patch.sem ?? selectedSem,
+        subjectId: patch.subjectId !== undefined ? patch.subjectId : selectedSubjectId,
+        tab: patch.tab ?? activeTab,
+        spec: patch.spec ?? selectedSpec,
+        track: patch.track ?? honoursTrack,
+      };
+      setSelectedSem(next.sem);
+      setSelectedSubjectId(next.subjectId);
+      setActiveTab(next.tab);
+      setSelectedSpec(next.spec);
+      setHonoursTrack(next.track);
+
+      const url = buildUrl(next);
+      if (url !== `${window.location.pathname}${window.location.search}`) {
+        if (replace) window.history.replaceState(null, '', url);
+        else window.history.pushState(null, '', url);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [selectedSem, selectedSubjectId, activeTab, selectedSpec, honoursTrack]
+  );
+
+  const selectedSubject = useMemo(
+    () => SUBJECTS.find((s) => s.id === selectedSubjectId) ?? null,
+    [selectedSubjectId]
+  );
 
   const semMeta = useMemo(
     () => SEMESTERS.find((s) => s.sem === selectedSem) ?? SEMESTERS[0],
     [selectedSem]
   );
 
-  // Ensure selectedSpec is valid for the active semester (Sem 5-8 only list Group A & Group B)
   const effectiveSpec: SpecializationKey = useMemo(() => {
     if (!semMeta.hasSpecializations || !semMeta.availableSpecs) return selectedSpec;
     return semMeta.availableSpecs.includes(selectedSpec)
@@ -68,17 +181,22 @@ export function App() {
     };
   });
 
-  const handleSelectSemester = (sem: number) => {
-    setSelectedSem(sem);
-    setSelectedSubject(null);
+  const handleOpenSubject = (sub: SubjectItem) => {
     setQuery('');
+    navigate({ sem: sub.semester, subjectId: sub.id, tab: 'videos' });
   };
 
   return (
     <div>
       <header className="site-header">
         <div className="container header-inner">
-          <div>
+          <div
+            style={{ cursor: 'pointer' }}
+            onClick={() => {
+              setQuery('');
+              navigate({ subjectId: null });
+            }}
+          >
             <h1 className="brand-title">BCA End Semester Preparation</h1>
             <p className="brand-sub">
               CCSU NEP 2025–26 · 4-Year Curriculum (Semesters I – VIII)
@@ -94,7 +212,7 @@ export function App() {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                if (selectedSubject) setSelectedSubject(null);
+                if (selectedSubjectId) navigate({ subjectId: null }, true);
               }}
             />
           </div>
@@ -109,7 +227,9 @@ export function App() {
               SEMESTERS.find((s) => s.sem === selectedSubject.semester)?.roman ??
               String(selectedSubject.semester)
             }
-            onBack={() => setSelectedSubject(null)}
+            activeTab={activeTab}
+            onTabChange={(tab) => navigate({ tab })}
+            onBack={() => navigate({ sem: selectedSubject.semester, subjectId: null })}
           />
         ) : query.trim() ? (
           <section className="sem-section">
@@ -138,7 +258,7 @@ export function App() {
                     key={sub.id}
                     subject={sub}
                     showSemTag
-                    onOpen={() => setSelectedSubject(sub)}
+                    onOpen={() => handleOpenSubject(sub)}
                   />
                 ))}
               </div>
@@ -162,7 +282,10 @@ export function App() {
                           key={s.sem}
                           type="button"
                           className={`sem-btn ${selectedSem === s.sem ? 'active' : ''}`}
-                          onClick={() => handleSelectSemester(s.sem)}
+                          onClick={() => {
+                            setQuery('');
+                            navigate({ sem: s.sem, subjectId: null });
+                          }}
                         >
                           <span className="sem-btn-num">Sem {s.roman}</span>
                           <span className="sem-btn-sub">{s.totalCredits} Credits</span>
@@ -186,7 +309,7 @@ export function App() {
                           key={track}
                           type="button"
                           className={`pill-btn ${honoursTrack === track ? 'active' : ''}`}
-                          onClick={() => setHonoursTrack(track)}
+                          onClick={() => navigate({ track })}
                         >
                           {HONOURS_TRACK_LABELS[track]}
                         </button>
@@ -204,7 +327,7 @@ export function App() {
                           key={spec}
                           type="button"
                           className={`pill-btn ${effectiveSpec === spec ? 'active' : ''}`}
-                          onClick={() => setSelectedSpec(spec)}
+                          onClick={() => navigate({ spec })}
                         >
                           {SPECIALIZATION_LABELS[spec]}
                         </button>
@@ -222,7 +345,7 @@ export function App() {
                   Semester {semMeta.roman} Subjects
                 </h2>
                 <span className="subjects-note">
-                  Click any subject for Videos, In-Site Notes, Model Papers & Syllabus Download
+                  Click any subject for Videos, In-Site Notes, Model Papers & Syllabus
                 </span>
               </div>
 
@@ -231,7 +354,7 @@ export function App() {
                   <SubjectCard
                     key={sub.id}
                     subject={sub}
-                    onOpen={() => setSelectedSubject(sub)}
+                    onOpen={() => handleOpenSubject(sub)}
                   />
                 ))}
               </div>
@@ -255,7 +378,7 @@ export function App() {
                       <SubjectCard
                         key={sub.id}
                         subject={sub}
-                        onOpen={() => setSelectedSubject(sub)}
+                        onOpen={() => handleOpenSubject(sub)}
                       />
                     ))}
                   </div>
@@ -268,7 +391,7 @@ export function App() {
 
       <footer className="container site-footer">
         <span>CCSU NEP 2025–26 · BCA End Semester Preparation</span>
-        <span>Syllabus PDFs downloadable per subject · Notes & Model Papers read-only in portal</span>
+        <span>View syllabus before downloading · Notes & Model Papers read-only in portal</span>
       </footer>
     </div>
   );
