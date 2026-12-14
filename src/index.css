@@ -1434,3 +1434,9 @@ input {
     padding: 20px 14px 36px;
   }
 }
+
+/* Footer horizontal padding & breathing room */
+.site-footer {
+  margin-top: 28px;
+  padding: 22px 20px 36px;
+}
