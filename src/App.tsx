@@ -648,8 +648,8 @@ export function App() {
       </main>
 
       <footer className="container site-footer">
-        <span>Resence Study PWA · CCSU NEP 2025–26</span>
-        <span>View syllabus before downloading · Notes & Model Papers read-only</span>
+        <span>Resence Study — Notes, Model Papers &amp; Exam Guide</span>
+        <span>© 2026 Resence</span>
       </footer>
     </div>
   );
