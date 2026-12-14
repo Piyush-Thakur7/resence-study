@@ -330,28 +330,30 @@ export function App() {
             </div>
 
             <div className="header-actions">
-              <div className="degree-switch" role="group" aria-label="Select Degree">
-                <button
-                  type="button"
-                  className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
-                  onClick={() => {
-                    setQuery('');
-                    navigate({ degree: 'bca', subjectId: null });
-                  }}
-                >
-                  BCA
-                </button>
-                <button
-                  type="button"
-                  className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
-                  onClick={() => {
-                    setQuery('');
-                    navigate({ degree: 'bba', subjectId: null });
-                  }}
-                >
-                  BBA
-                </button>
-              </div>
+              {!profile && (
+                <div className="degree-switch" role="group" aria-label="Select Degree">
+                  <button
+                    type="button"
+                    className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
+                    onClick={() => {
+                      setQuery('');
+                      navigate({ degree: 'bca', subjectId: null });
+                    }}
+                  >
+                    BCA
+                  </button>
+                  <button
+                    type="button"
+                    className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
+                    onClick={() => {
+                      setQuery('');
+                      navigate({ degree: 'bba', subjectId: null });
+                    }}
+                  >
+                    BBA
+                  </button>
+                </div>
+              )}
 
               <button
                 type="button"
@@ -507,7 +509,7 @@ export function App() {
                   className="pill-btn"
                   onClick={() => setEditingProfile(true)}
                 >
-                  Edit Profile
+                  Edit Preferences
                 </button>
               )}
             </section>
@@ -536,8 +538,8 @@ export function App() {
               </div>
             </section>
 
-            {/* Specialization & Honours Track Controls */}
-            {(semMeta.hasSpecializations || semMeta.hasHonoursTrack) && (
+            {/* Specialization & Honours Track Controls (Guest / No Saved Profile only) */}
+            {!profile && (semMeta.hasSpecializations || semMeta.hasHonoursTrack) && (
               <section className="controls-panel">
                 {semMeta.hasHonoursTrack && (
                   <div className="control-row">
