@@ -392,8 +392,8 @@ export function SubjectWorkspace({
                 </strong>
                 <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
                   {subject.semester >= 5
-                    ? 'Extracted from CCSU BCA 2025–26 Official Course Structure'
-                    : 'Extracted directly from CCSU BCA 2025–26 Syllabus PDF'}
+                    ? 'Extracted from CCSU NEP 2025–26 Official Course Structure'
+                    : 'Extracted directly from CCSU NEP 2025–26 Official Syllabus PDF'}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

@@ -1,17 +1,41 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, FileText, PlayCircle, Search } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import {
+  ArrowRight,
+  BookOpen,
+  FileText,
+  LogOut,
+  PlayCircle,
+  Search,
+  User as UserIcon,
+} from 'lucide-react';
 import {
   HONOURS_TRACK_LABELS,
-  SEMESTERS,
-  SPECIALIZATION_LABELS,
-  SUBJECTS,
+  SEMESTERS as BCA_SEMESTERS,
+  SPECIALIZATION_LABELS as BCA_SPEC_LABELS,
+  SUBJECTS as BCA_SUBJECTS,
   type HonoursTrackKey,
   type SpecializationKey,
   type SubjectItem,
 } from './data/syllabus';
+import {
+  BBA_SEMESTERS,
+  BBA_SPECIALIZATION_LABELS,
+  BBA_SUBJECTS,
+} from './data/bbaSyllabus';
 import { SubjectWorkspace, type TabKey } from './components/SubjectWorkspace';
+import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
+import {
+  getUserProfile,
+  isFirebaseConfigured,
+  signOutUser,
+  subscribeToAuth,
+  type DegreeKey,
+  type UserProfile,
+} from './lib/firebase';
 
 interface RouteState {
+  degree: DegreeKey;
   sem: number;
   subjectId: string | null;
   tab: TabKey;
@@ -23,15 +47,28 @@ const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide'];
 const VALID_SPECS: SpecializationKey[] = ['group-a', 'group-b', 'group-c'];
 const VALID_TRACKS: HonoursTrackKey[] = ['honours', 'honours-research'];
 
+function getTimeGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good Morning';
+  if (hr < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
 function parseRouteFromLocation(): RouteState {
   const path = window.location.pathname.replace(/\/+$/, '');
   const params = new URLSearchParams(window.location.search);
 
+  let degree: DegreeKey = 'bca';
   let sem = 3;
   let subjectId: string | null = null;
 
   const parts = path.split('/').filter(Boolean);
-  if (parts[0] === 'sem' && parts[1]) {
+  if ((parts[0] === 'bca' || parts[0] === 'bba') && parts[1] === 'sem' && parts[2]) {
+    degree = parts[0];
+    const parsedSem = Number(parts[2]);
+    if (parsedSem >= 1 && parsedSem <= 8) sem = parsedSem;
+    if (parts[3]) subjectId = parts[3];
+  } else if (parts[0] === 'sem' && parts[1]) {
     const parsedSem = Number(parts[1]);
     if (parsedSem >= 1 && parsedSem <= 8) sem = parsedSem;
     if (parts[2]) subjectId = parts[2];
@@ -48,7 +85,7 @@ function parseRouteFromLocation(): RouteState {
   const track: HonoursTrackKey =
     rawTrack && VALID_TRACKS.includes(rawTrack) ? rawTrack : 'honours';
 
-  return { sem, subjectId, tab, spec, track };
+  return { degree, sem, subjectId, tab, spec, track };
 }
 
 function buildUrl(next: RouteState): string {
@@ -58,14 +95,22 @@ function buildUrl(next: RouteState): string {
   if (next.subjectId && next.tab !== 'videos') params.set('tab', next.tab);
 
   const base = next.subjectId
-    ? `/sem/${next.sem}/${next.subjectId}`
-    : `/sem/${next.sem}`;
+    ? `/${next.degree}/sem/${next.sem}/${next.subjectId}`
+    : `/${next.degree}/sem/${next.sem}`;
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }
 
 export function App() {
+  const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [guestMode, setGuestMode] = useState(false);
+
   const initial = useMemo(() => parseRouteFromLocation(), []);
+  const [degree, setDegree] = useState<DegreeKey>(initial.degree);
   const [selectedSem, setSelectedSem] = useState<number>(initial.sem);
   const [selectedSpec, setSelectedSpec] = useState<SpecializationKey>(initial.spec);
   const [honoursTrack, setHonoursTrack] = useState<HonoursTrackKey>(initial.track);
@@ -73,24 +118,43 @@ export function App() {
   const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
 
-  // Sync URL on initial load if at root "/" so Back button always has an anchor
+  // Firebase Auth listener
   useEffect(() => {
-    if (window.location.pathname === '/' || window.location.pathname === '') {
-      const url = buildUrl({
-        sem: selectedSem,
-        subjectId: selectedSubjectId,
-        tab: activeTab,
-        spec: selectedSpec,
-        track: honoursTrack,
-      });
-      window.history.replaceState(null, '', url);
-    }
+    if (!isFirebaseConfigured) return;
+    const unsub = subscribeToAuth(async (u) => {
+      setUser(u);
+      setAuthReady(true);
+      if (u) {
+        setGuestMode(false);
+        setProfileLoading(true);
+        try {
+          const p = await getUserProfile(u.uid);
+          setProfile(p);
+          if (p && (window.location.pathname === '/' || window.location.pathname === '')) {
+            setDegree(p.degree);
+            setSelectedSem(p.semester);
+            if (p.degree === 'bca' && VALID_SPECS.includes(p.specialization as SpecializationKey)) {
+              setSelectedSpec(p.specialization as SpecializationKey);
+            }
+            if (VALID_TRACKS.includes(p.honoursTrack as HonoursTrackKey)) {
+              setHonoursTrack(p.honoursTrack as HonoursTrackKey);
+            }
+          }
+        } finally {
+          setProfileLoading(false);
+        }
+      } else {
+        setProfile(null);
+      }
+    });
+    return unsub;
   }, []);
 
-  // Listen to Browser Back / Forward buttons
+  // Keep URL synced for browser Back/Forward
   useEffect(() => {
     const onPopState = () => {
       const r = parseRouteFromLocation();
+      setDegree(r.degree);
       setSelectedSem(r.sem);
       setSelectedSubjectId(r.subjectId);
       setActiveTab(r.tab);
@@ -105,12 +169,14 @@ export function App() {
   const navigate = useCallback(
     (patch: Partial<RouteState>, replace = false) => {
       const next: RouteState = {
+        degree: patch.degree ?? degree,
         sem: patch.sem ?? selectedSem,
         subjectId: patch.subjectId !== undefined ? patch.subjectId : selectedSubjectId,
         tab: patch.tab ?? activeTab,
         spec: patch.spec ?? selectedSpec,
         track: patch.track ?? honoursTrack,
       };
+      setDegree(next.degree);
       setSelectedSem(next.sem);
       setSelectedSubjectId(next.subjectId);
       setActiveTab(next.tab);
@@ -124,17 +190,24 @@ export function App() {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [selectedSem, selectedSubjectId, activeTab, selectedSpec, honoursTrack]
+    [degree, selectedSem, selectedSubjectId, activeTab, selectedSpec, honoursTrack]
   );
 
+  const activeSemesters = degree === 'bba' ? BBA_SEMESTERS : BCA_SEMESTERS;
+  const activeSubjectsList = degree === 'bba' ? BBA_SUBJECTS : BCA_SUBJECTS;
+
   const selectedSubject = useMemo(
-    () => SUBJECTS.find((s) => s.id === selectedSubjectId) ?? null,
-    [selectedSubjectId]
+    () =>
+      activeSubjectsList.find((s) => s.id === selectedSubjectId) ??
+      BCA_SUBJECTS.find((s) => s.id === selectedSubjectId) ??
+      BBA_SUBJECTS.find((s) => s.id === selectedSubjectId) ??
+      null,
+    [activeSubjectsList, selectedSubjectId]
   );
 
   const semMeta = useMemo(
-    () => SEMESTERS.find((s) => s.sem === selectedSem) ?? SEMESTERS[0],
-    [selectedSem]
+    () => activeSemesters.find((s) => s.sem === selectedSem) ?? activeSemesters[0],
+    [activeSemesters, selectedSem]
   );
 
   const effectiveSpec: SpecializationKey = useMemo(() => {
@@ -147,32 +220,32 @@ export function App() {
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return SUBJECTS.filter(
+    return activeSubjectsList.filter(
       (s) =>
         s.title.toLowerCase().includes(q) ||
         s.code.toLowerCase().includes(q) ||
         s.courseType.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [query, activeSubjectsList]);
 
   const semesterSubjects = useMemo(() => {
-    return SUBJECTS.filter((s) => {
+    return activeSubjectsList.filter((s) => {
       if (s.semester !== selectedSem) return false;
       if (semMeta.hasHonoursTrack && s.honoursTrack && s.honoursTrack !== 'both') {
         if (s.honoursTrack !== honoursTrack) return false;
       }
-      if (s.category === 'specialization' && s.specialization !== effectiveSpec) {
+      if (degree === 'bca' && s.category === 'specialization' && s.specialization !== effectiveSpec) {
         return false;
       }
       return true;
     });
-  }, [selectedSem, semMeta, honoursTrack, effectiveSpec]);
+  }, [activeSubjectsList, selectedSem, semMeta, honoursTrack, degree, effectiveSpec]);
 
   const mainSubjects = semesterSubjects.filter((s) => s.category !== 'elective-or');
   const orSubjects = semesterSubjects.filter((s) => s.category === 'elective-or');
 
   const years = [1, 2, 3, 4].map((yr) => {
-    const pair = SEMESTERS.filter((s) => s.year === yr);
+    const pair = activeSemesters.filter((s) => s.year === yr);
     return {
       year: yr,
       label: pair[0].yearLabel,
@@ -181,10 +254,48 @@ export function App() {
     };
   });
 
-  const handleOpenSubject = (sub: SubjectItem) => {
-    setQuery('');
-    navigate({ sem: sub.semester, subjectId: sub.id, tab: 'videos' });
-  };
+  if (!authReady || profileLoading) {
+    return (
+      <div className="auth-shell">
+        <div className="auth-card" style={{ textAlign: 'center' }}>
+          <p style={{ margin: 0, color: 'var(--ink-muted)' }}>Loading Resence Study…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user && !guestMode) {
+    return <LoginGate onGuestContinue={() => setGuestMode(true)} />;
+  }
+
+  if (user && (!profile || editingProfile)) {
+    return (
+      <ProfileSetup
+        user={user}
+        existingProfile={profile}
+        onSaved={(saved) => {
+          setProfile(saved);
+          setEditingProfile(false);
+          navigate({
+            degree: saved.degree,
+            sem: saved.semester,
+            subjectId: null,
+            spec:
+              saved.degree === 'bca' && VALID_SPECS.includes(saved.specialization as SpecializationKey)
+                ? (saved.specialization as SpecializationKey)
+                : 'group-a',
+            track: VALID_TRACKS.includes(saved.honoursTrack as HonoursTrackKey)
+              ? (saved.honoursTrack as HonoursTrackKey)
+              : 'honours',
+          });
+        }}
+        onCancel={profile ? () => setEditingProfile(false) : undefined}
+      />
+    );
+  }
+
+  const firstName = (profile?.displayName || user?.displayName || 'Student').split(' ')[0];
+  const greeting = getTimeGreeting();
 
   return (
     <div>
@@ -197,24 +308,77 @@ export function App() {
               navigate({ subjectId: null });
             }}
           >
-            <h1 className="brand-title">BCA End Semester Preparation</h1>
+            <h1 className="brand-title">Resence Study</h1>
             <p className="brand-sub">
-              CCSU NEP 2025–26 · 4-Year Curriculum (Semesters I – VIII)
+              CCSU NEP 2025–26 · {degree.toUpperCase()} End-Semester Preparation
             </p>
           </div>
 
-          <div className="search-wrap">
-            <Search size={15} className="search-icon" />
-            <input
-              type="search"
-              className="search-input"
-              placeholder="Search subject or code (e.g. DBMS, 3001T)…"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                if (selectedSubjectId) navigate({ subjectId: null }, true);
-              }}
-            />
+          <div className="header-right">
+            <div className="degree-switch" role="group" aria-label="Select Degree">
+              <button
+                type="button"
+                className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
+                onClick={() => {
+                  setQuery('');
+                  navigate({ degree: 'bca', subjectId: null });
+                }}
+              >
+                BCA NEP
+              </button>
+              <button
+                type="button"
+                className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
+                onClick={() => {
+                  setQuery('');
+                  navigate({ degree: 'bba', subjectId: null });
+                }}
+              >
+                BBA NEP
+              </button>
+            </div>
+
+            <div className="search-wrap">
+              <Search size={15} className="search-icon" />
+              <input
+                type="search"
+                className="search-input"
+                placeholder={`Search ${degree.toUpperCase()} subject or code…`}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  if (selectedSubjectId) navigate({ subjectId: null }, true);
+                }}
+              />
+            </div>
+
+            {user ? (
+              <>
+                <button
+                  type="button"
+                  className="profile-chip"
+                  onClick={() => setEditingProfile(true)}
+                >
+                  <UserIcon size={14} /> {firstName}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => signOutUser()}
+                  title="Sign out"
+                >
+                  <LogOut size={14} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="profile-chip"
+                onClick={() => setGuestMode(false)}
+              >
+                <UserIcon size={14} /> Sign In
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -224,7 +388,7 @@ export function App() {
           <SubjectWorkspace
             subject={selectedSubject}
             semesterRoman={
-              SEMESTERS.find((s) => s.sem === selectedSubject.semester)?.roman ??
+              activeSemesters.find((s) => s.sem === selectedSubject.semester)?.roman ??
               String(selectedSubject.semester)
             }
             activeTab={activeTab}
@@ -235,20 +399,16 @@ export function App() {
           <section className="sem-section">
             <div className="subjects-header">
               <h2 className="subjects-heading">
-                Search Results ({searchResults.length})
+                {degree.toUpperCase()} Search Results ({searchResults.length})
               </h2>
-              <button
-                type="button"
-                className="pill-btn"
-                onClick={() => setQuery('')}
-              >
+              <button type="button" className="pill-btn" onClick={() => setQuery('')}>
                 Clear search
               </button>
             </div>
             {searchResults.length === 0 ? (
               <div className="panel-card">
                 <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
-                  No subjects matched “{query}”. Try a course code like <code>BCA 3002T</code> or name like <code>Operating Systems</code>.
+                  No subjects matched “{query}”.
                 </p>
               </div>
             ) : (
@@ -258,7 +418,10 @@ export function App() {
                     key={sub.id}
                     subject={sub}
                     showSemTag
-                    onOpen={() => handleOpenSubject(sub)}
+                    onOpen={() => {
+                      setQuery('');
+                      navigate({ degree, sem: sub.semester, subjectId: sub.id, tab: 'videos' });
+                    }}
                   />
                 ))}
               </div>
@@ -266,9 +429,38 @@ export function App() {
           </section>
         ) : (
           <>
+            {/* Personalized Greeting Banner */}
+            <section className="greeting-banner">
+              <div>
+                <h2 className="greeting-title">
+                  {greeting}, {firstName}
+                </h2>
+                <p className="greeting-sub">
+                  {profile
+                    ? `Active Track: ${profile.degree.toUpperCase()} NEP · Semester ${profile.semester}${
+                        profile.degree === 'bba' && profile.semester >= 5
+                          ? ` · ${BBA_SPECIALIZATION_LABELS[profile.specialization] || profile.specialization}`
+                          : profile.degree === 'bca' && profile.semester >= 3
+                          ? ` · ${BCA_SPEC_LABELS[profile.specialization as SpecializationKey] || profile.specialization}`
+                          : ''
+                      }`
+                    : `Viewing ${degree.toUpperCase()} NEP · Semester ${semMeta.roman}. Sign in to save your personalized track.`}
+                </p>
+              </div>
+              {user && (
+                <button
+                  type="button"
+                  className="pill-btn"
+                  onClick={() => setEditingProfile(true)}
+                >
+                  Edit Profile
+                </button>
+              )}
+            </section>
+
             {/* 4-Year / 8-Semester Selector */}
             <section className="sem-section">
-              <p className="section-label">Select Year & Semester</p>
+              <p className="section-label">{degree.toUpperCase()} NEP · Select Year & Semester</p>
               <div className="years-grid">
                 {years.map((y) => (
                   <div key={y.year} className="year-group">
@@ -318,7 +510,7 @@ export function App() {
                   </div>
                 )}
 
-                {semMeta.hasSpecializations && semMeta.availableSpecs && (
+                {degree === 'bca' && semMeta.hasSpecializations && semMeta.availableSpecs && (
                   <div className="control-row">
                     <span className="control-title">Specialization Group</span>
                     <div className="pill-group">
@@ -329,10 +521,19 @@ export function App() {
                           className={`pill-btn ${effectiveSpec === spec ? 'active' : ''}`}
                           onClick={() => navigate({ spec })}
                         >
-                          {SPECIALIZATION_LABELS[spec]}
+                          {BCA_SPEC_LABELS[spec]}
                         </button>
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {degree === 'bba' && semMeta.hasSpecializations && (
+                  <div className="control-row">
+                    <span className="control-title">BBA Specialization Streams (Sem V–VIII)</span>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                      Finance · Marketing · HR · Business Analytics · International Business · SCM
+                    </span>
                   </div>
                 )}
               </section>
@@ -342,10 +543,10 @@ export function App() {
             <section style={{ marginTop: '10px' }}>
               <div className="subjects-header">
                 <h2 className="subjects-heading">
-                  Semester {semMeta.roman} Subjects
+                  {degree.toUpperCase()} Semester {semMeta.roman} Subjects
                 </h2>
                 <span className="subjects-note">
-                  Click any subject for Videos, In-Site Notes, Model Papers & Syllabus
+                  Click any subject for Lectures, In-Site Notes, Model Papers & Syllabus
                 </span>
               </div>
 
@@ -354,7 +555,10 @@ export function App() {
                   <SubjectCard
                     key={sub.id}
                     subject={sub}
-                    onOpen={() => handleOpenSubject(sub)}
+                    onOpen={() => {
+                      setQuery('');
+                      navigate({ degree, sem: sub.semester, subjectId: sub.id, tab: 'videos' });
+                    }}
                   />
                 ))}
               </div>
@@ -378,7 +582,10 @@ export function App() {
                       <SubjectCard
                         key={sub.id}
                         subject={sub}
-                        onOpen={() => handleOpenSubject(sub)}
+                        onOpen={() => {
+                          setQuery('');
+                          navigate({ degree, sem: sub.semester, subjectId: sub.id, tab: 'videos' });
+                        }}
                       />
                     ))}
                   </div>
@@ -390,7 +597,7 @@ export function App() {
       </main>
 
       <footer className="container site-footer">
-        <span>CCSU NEP 2025–26 · BCA End Semester Preparation</span>
+        <span>Resence Study · CCSU NEP 2025–26 (BCA & BBA)</span>
         <span>View syllabus before downloading · Notes & Model Papers read-only in portal</span>
       </footer>
     </div>
