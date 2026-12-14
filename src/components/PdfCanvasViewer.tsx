@@ -36,11 +36,13 @@ export function PdfCanvasViewer({
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [numPages, setNumPages] = useState(0);
   const [pageNum, setPageNum] = useState(1);
-  const [scale, setScale] = useState(1.25);
+  const [zoom, setZoom] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [containerWidth, setContainerWidth] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const areaRef = useRef<HTMLDivElement | null>(null);
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
 
   const activeDoc = docs[selectedIdx] ?? docs[0];
@@ -48,6 +50,21 @@ export function PdfCanvasViewer({
   useEffect(() => {
     setSelectedIdx(0);
   }, [docs]);
+
+  // Track available container width so 100% zoom always fits cleanly without squishing
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      const style = window.getComputedStyle(el);
+      const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      setContainerWidth(Math.max(240, el.clientWidth - padX));
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isFullscreen]);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -89,15 +106,19 @@ export function PdfCanvasViewer({
   useEffect(() => {
     const pdf = pdfDocRef.current;
     const canvas = canvasRef.current;
-    if (!pdf || !canvas || pageNum < 1 || pageNum > numPages) return;
+    if (!pdf || !canvas || pageNum < 1 || pageNum > numPages || containerWidth <= 0) return;
 
     let cancelled = false;
     let renderTask: pdfjsLib.RenderTask | null = null;
 
     pdf.getPage(pageNum).then((page) => {
       if (cancelled) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const viewport = page.getViewport({ scale });
+      const baseViewport = page.getViewport({ scale: 1 });
+      const fitScale = Math.min(1.45, containerWidth / baseViewport.width);
+      const effectiveScale = fitScale * zoom;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const viewport = page.getViewport({ scale: effectiveScale });
       canvas.width = Math.floor(viewport.width * dpr);
       canvas.height = Math.floor(viewport.height * dpr);
       canvas.style.width = `${Math.floor(viewport.width)}px`;
@@ -117,7 +138,7 @@ export function PdfCanvasViewer({
       cancelled = true;
       if (renderTask) renderTask.cancel();
     };
-  }, [numPages, pageNum, scale, activeDoc, isFullscreen]);
+  }, [numPages, pageNum, zoom, activeDoc, isFullscreen, containerWidth]);
 
   if (!activeDoc) return null;
 
@@ -181,9 +202,9 @@ export function PdfCanvasViewer({
               href={activeDoc.url}
               download={downloadFileName || 'CCSU_Syllabus.pdf'}
               className="download-syllabus-btn"
-              style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+              style={{ padding: '6px 12px', fontSize: '0.78rem', width: 'auto' }}
             >
-              <Download size={14} /> Download Syllabus
+              <Download size={14} /> Download PDF
             </a>
           )}
 
@@ -191,18 +212,18 @@ export function PdfCanvasViewer({
             <button
               type="button"
               className="icon-btn"
-              onClick={() => setScale((s) => Math.max(0.75, +(s - 0.15).toFixed(2)))}
+              onClick={() => setZoom((s) => Math.max(0.75, +(s - 0.2).toFixed(2)))}
               aria-label="Zoom out"
             >
               <ZoomOut size={15} />
             </button>
             <span style={{ fontSize: '0.78rem', minWidth: '42px', textAlign: 'center' }}>
-              {Math.round(scale * 100)}%
+              {Math.round(zoom * 100)}%
             </span>
             <button
               type="button"
               className="icon-btn"
-              onClick={() => setScale((s) => Math.min(2.4, +(s + 0.15).toFixed(2)))}
+              onClick={() => setZoom((s) => Math.min(2.4, +(s + 0.2).toFixed(2)))}
               aria-label="Zoom in"
             >
               <ZoomIn size={15} />
@@ -219,7 +240,7 @@ export function PdfCanvasViewer({
           </div>
         </div>
 
-        <div className="viewer-canvas-area">
+        <div className="viewer-canvas-area" ref={areaRef}>
           {loading && <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>Loading document…</p>}
           {error && <p style={{ color: '#991b1b', fontSize: '0.88rem' }}>Unable to render: {error}</p>}
           {!loading && !error && <canvas ref={canvasRef} />}

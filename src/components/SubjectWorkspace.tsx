@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   BookOpen,
   Compass,
-  Download,
   ExternalLink,
   Eye,
   FileText,
@@ -433,14 +432,6 @@ export function SubjectWorkspace({
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <a
-                  href={subject.syllabusPdf}
-                  download={syllabusFileName}
-                  className="download-syllabus-btn"
-                  style={{ padding: '7px 13px', fontSize: '0.8rem' }}
-                >
-                  <Download size={14} /> Download PDF
-                </a>
                 <button
                   type="button"
                   className="icon-btn"
