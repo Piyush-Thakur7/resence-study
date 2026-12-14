@@ -252,9 +252,8 @@ export function ProfileSetup({
             <span>Admission Batch (Auto-selects Semester)</span>
             <div className="pill-group">
               {[
-                { label: '2026–29 (2026–27 Session)', sem: 1 },
-                { label: '2025–28 (2025–26 NEP)', sem: 3 },
-                { label: '2024–27 (5th Sem)', sem: 5 },
+                { label: '2026–29 (1st Sem · 2026–27 Session)', sem: 1 },
+                { label: '2025–28 (3rd Sem · 2025–26 Batch)', sem: 3 },
               ].map((b) => (
                 <button
                   key={b.label}

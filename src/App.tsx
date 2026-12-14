@@ -150,14 +150,28 @@ export function App() {
         try {
           const p = await getUserProfile(u.uid);
           setProfile(p);
-          if (p && (window.location.pathname === '/' || window.location.pathname === '')) {
+          if (p) {
+            const pSpec =
+              p.degree === 'bca' && VALID_SPECS.includes(p.specialization as SpecializationKey)
+                ? (p.specialization as SpecializationKey)
+                : 'group-a';
+            const pTrack = VALID_TRACKS.includes(p.honoursTrack as HonoursTrackKey)
+              ? (p.honoursTrack as HonoursTrackKey)
+              : 'honours';
             setDegree(p.degree);
             setSelectedSem(p.semester);
-            if (p.degree === 'bca' && VALID_SPECS.includes(p.specialization as SpecializationKey)) {
-              setSelectedSpec(p.specialization as SpecializationKey);
-            }
-            if (VALID_TRACKS.includes(p.honoursTrack as HonoursTrackKey)) {
-              setHonoursTrack(p.honoursTrack as HonoursTrackKey);
+            setSelectedSpec(pSpec);
+            setHonoursTrack(pTrack);
+            if (!window.location.pathname.split('/').filter(Boolean)[3]) {
+              const targetUrl = buildUrl({
+                degree: p.degree,
+                sem: p.semester,
+                subjectId: null,
+                tab: 'videos',
+                spec: pSpec,
+                track: pTrack,
+              });
+              window.history.replaceState(null, '', targetUrl);
             }
           }
         } finally {
@@ -503,40 +517,33 @@ export function App() {
                     : `${degree.toUpperCase()} NEP · Sem ${semMeta.roman} · Sign in to save your track`}
                 </p>
               </div>
-              {user && (
-                <button
-                  type="button"
-                  className="pill-btn"
-                  onClick={() => setEditingProfile(true)}
-                >
-                  Edit Preferences
-                </button>
-              )}
             </section>
 
-            {/* Horizontal Semester Rail (Subjects visible immediately!) */}
-            <section className="sem-section">
-              <div className="sem-rail" role="tablist" aria-label="Semesters">
-                {activeSemesters.map((s) => (
-                  <button
-                    key={s.sem}
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedSem === s.sem}
-                    className={`sem-rail-pill ${selectedSem === s.sem ? 'active' : ''}`}
-                    onClick={() => {
-                      setQuery('');
-                      navigate({ sem: s.sem, subjectId: null });
-                    }}
-                  >
-                    <span className="sem-rail-title">Sem {s.roman}</span>
-                    <span className="sem-rail-meta">
-                      Yr {s.year} · {s.totalCredits} Cr
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
+            {/* Horizontal Semester Rail (Guest / No Saved Profile only) */}
+            {!profile && (
+              <section className="sem-section">
+                <div className="sem-rail" role="tablist" aria-label="Semesters">
+                  {activeSemesters.map((s) => (
+                    <button
+                      key={s.sem}
+                      type="button"
+                      role="tab"
+                      aria-selected={selectedSem === s.sem}
+                      className={`sem-rail-pill ${selectedSem === s.sem ? 'active' : ''}`}
+                      onClick={() => {
+                        setQuery('');
+                        navigate({ sem: s.sem, subjectId: null });
+                      }}
+                    >
+                      <span className="sem-rail-title">Sem {s.roman}</span>
+                      <span className="sem-rail-meta">
+                        Yr {s.year} · {s.totalCredits} Cr
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Specialization & Honours Track Controls (Guest / No Saved Profile only) */}
             {!profile && (semMeta.hasSpecializations || semMeta.hasHonoursTrack) && (
