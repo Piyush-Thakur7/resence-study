@@ -36,54 +36,91 @@ export function LoginGate({ onGuestContinue }: LoginGateProps) {
   };
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card">
-        <div className="auth-kicker">
-          <ResenceLogo size={24} /> CCSU NEP Portal
+    <div className="auth-split">
+      <div className="auth-showcase">
+        <div className="auth-showcase-inner">
+          <div className="auth-brand-pill">
+            <ResenceLogo size={26} />
+            <span>Resence Study</span>
+          </div>
+          <h1 className="auth-hero-title">
+            End-semester prep, built around your exact CCSU syllabus.
+          </h1>
+          <p className="auth-hero-sub">
+            Structured for BCA &amp; BBA NEP (2025–26 &amp; 2026–27 batches). Sign in once to lock in your degree, semester, and specialization.
+          </p>
+
+          <div className="auth-features">
+            <div className="auth-feature-item">
+              <strong>Official Syllabus Viewer</strong>
+              <span>Inspect subject-wise CCSU NEP PDFs inside the portal before downloading.</span>
+            </div>
+            <div className="auth-feature-item">
+              <strong>Notes &amp; 75-Mark Model Papers</strong>
+              <span>Read-only unit summaries, question banks, and solved papers per subject.</span>
+            </div>
+            <div className="auth-feature-item">
+              <strong>Unit-Wise &amp; One-Shot Lectures</strong>
+              <span>Curated playlists mapped to every unit, playable right inside the app.</span>
+            </div>
+          </div>
         </div>
-        <h1 className="auth-title">Resence Study</h1>
-        <p className="auth-sub">
-          Personalized end-semester preparation for <strong>BCA</strong> and{' '}
-          <strong>BBA</strong> students — syllabus, notes, model papers, and lectures in one place.
-        </p>
+      </div>
 
-        {!isFirebaseConfigured ? (
-          <div className="auth-notice">
-            Firebase authentication is being connected. You can preview the full portal as a guest right now.
+      <div className="auth-pane">
+        <div className="auth-card">
+          <div className="auth-kicker">
+            <ResenceLogo size={22} /> CCSU NEP PORTAL
           </div>
-        ) : (
-          <div className="auth-actions">
-            <button
-              type="button"
-              className="auth-btn primary"
-              disabled={busy !== null}
-              onClick={() => handleLogin('google')}
-            >
-              <span>{busy === 'google' ? 'Connecting Google…' : 'Continue with Google'}</span>
+          <h2 className="auth-title">Sign in to continue</h2>
+          <p className="auth-sub">
+            Save your BCA or BBA track and resume from any device.
+          </p>
+
+          {!isFirebaseConfigured ? (
+            <div className="auth-notice">
+              Firebase authentication is being connected. You can preview the full portal as a guest right now.
+            </div>
+          ) : (
+            <div className="auth-actions">
+              <button
+                type="button"
+                className="auth-btn primary"
+                disabled={busy !== null}
+                onClick={() => handleLogin('google')}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#EA4335" d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.31 0 3.26 2.69 1.27 6.61l3.67 2.85C5.81 6.86 8.65 5 12 5z" />
+                  <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.7 2.87c2.16-2 3.72-4.94 3.72-8.69z" />
+                  <path fill="#FBBC05" d="M4.94 14.54A7.2 7.2 0 014.56 12c0-.88.15-1.74.38-2.54L1.27 6.61A11.96 11.96 0 000 12c0 1.94.46 3.77 1.27 5.39l3.67-2.85z" />
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.7-2.87c-1.08.72-2.45 1.16-4.23 1.16-3.35 0-6.19-2.26-7.2-5.3l-3.67 2.85C3.26 21.31 7.31 24 12 24z" />
+                </svg>
+                <span>{busy === 'google' ? 'Connecting Google…' : 'Continue with Google'}</span>
+              </button>
+              <button
+                type="button"
+                className="auth-btn"
+                disabled={busy !== null}
+                onClick={() => handleLogin('github')}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+                </svg>
+                <span>{busy === 'github' ? 'Connecting GitHub…' : 'Continue with GitHub'}</span>
+              </button>
+            </div>
+          )}
+
+          {error && <p className="auth-error">{error}</p>}
+
+          <div className="auth-footer">
+            <button type="button" className="text-link-btn" onClick={onGuestContinue}>
+              Continue as Guest
             </button>
-            <button
-              type="button"
-              className="auth-btn"
-              disabled={busy !== null}
-              onClick={() => handleLogin('github')}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-              </svg>
-              <span>{busy === 'github' ? 'Connecting GitHub…' : 'Continue with GitHub'}</span>
-            </button>
+            <span className="auth-sec-tag">
+              <ShieldCheck size={13} /> Secured by Firebase Auth
+            </span>
           </div>
-        )}
-
-        {error && <p className="auth-error">{error}</p>}
-
-        <div className="auth-footer">
-          <button type="button" className="text-link-btn" onClick={onGuestContinue}>
-            Continue as Guest
-          </button>
-          <span className="auth-sec-tag">
-            <ShieldCheck size={13} /> Secured by Firebase Auth
-          </span>
         </div>
       </div>
     </div>
