@@ -537,7 +537,7 @@ export function App() {
                     >
                       <span className="sem-rail-title">Sem {s.roman}</span>
                       <span className="sem-rail-meta">
-                        Yr {s.year} · {s.totalCredits} Cr
+                        {s.totalCredits} Credits
                       </span>
                     </button>
                   ))}
@@ -695,7 +695,8 @@ function SubjectCard({
           </span>
           {hasModelPapers && (
             <span style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-              <FileText size={13} /> {subject.modelPaperDocs!.length} Papers
+              <FileText size={13} /> {subject.modelPaperDocs!.length}{' '}
+              {subject.modelPaperDocs!.length === 1 ? 'Paper' : 'Papers'}
             </span>
           )}
         </span>
