@@ -1,0 +1,126 @@
+import type { MockQuestion } from './sem1Mocks';
+
+export const APTITUDE_QUESTIONS: MockQuestion[] = [
+  // Quantitative Aptitude
+  {
+    id: 'apt-q1',
+    unit: 'Quantitative',
+    question: 'A product’s price increases by 25% and is later reduced by 20%. What is the net percentage change?',
+    options: ['+5%', '0% (No change)', '-5%', '+2.5%'],
+    correctIndex: 1,
+    explanation: '100 × 1.25 × 0.80 = 100, so the net change is 0%.',
+  },
+  {
+    id: 'apt-q2',
+    unit: 'Quantitative',
+    question: 'An item bought for ₹800 is sold for ₹920. What is the profit percentage?',
+    options: ['12%', '15%', '18%', '20%'],
+    correctIndex: 1,
+    explanation: 'Profit = ₹120; Profit % = (120 / 800) × 100 = 15%.',
+  },
+  {
+    id: 'apt-q3',
+    unit: 'Quantitative',
+    question: 'If A : B = 2 : 3 and B : C = 4 : 5, what is A : B : C?',
+    options: ['2 : 3 : 5', '8 : 12 : 15', '6 : 12 : 15', '8 : 15 : 20'],
+    correctIndex: 1,
+    explanation: 'Multiply A:B by 4 (8:12) and B:C by 3 (12:15) to align B at 12 → 8 : 12 : 15.',
+  },
+  {
+    id: 'apt-q4',
+    unit: 'Quantitative',
+    question: 'A can finish a task in 12 days and B in 15 days. Working together, how many days will they take?',
+    options: ['6 days', '6 2/3 days (20/3)', '7 1/2 days', '9 days'],
+    correctIndex: 1,
+    explanation: 'Combined rate = 1/12 + 1/15 = 9/60 = 3/20 per day → 20/3 = 6 2/3 days.',
+  },
+  {
+    id: 'apt-q5',
+    unit: 'Quantitative',
+    question: 'A 180-metre train crosses a pole in 9 seconds. What is its speed in km/h?',
+    options: ['60 km/h', '64 km/h', '72 km/h', '80 km/h'],
+    correctIndex: 2,
+    explanation: 'Speed = 180 / 9 = 20 m/s; 20 × (18 / 5) = 72 km/h.',
+  },
+
+  // Logical Reasoning
+  {
+    id: 'apt-l1',
+    unit: 'Logical Reasoning',
+    question: 'Find the next number in the series: 3, 7, 15, 31, 63, ?',
+    options: ['95', '125', '127', '129'],
+    correctIndex: 2,
+    explanation: 'Each term follows (previous × 2) + 1: 63 × 2 + 1 = 127.',
+  },
+  {
+    id: 'apt-l2',
+    unit: 'Logical Reasoning',
+    question: 'A person walks 5 km North, then turns right and walks 12 km East. How far are they from the starting point?',
+    options: ['13 km', '15 km', '17 km', '7 km'],
+    correctIndex: 0,
+    explanation: 'By Pythagoras theorem: √(5² + 12²) = √(25 + 144) = √169 = 13 km.',
+  },
+  {
+    id: 'apt-l3',
+    unit: 'Logical Reasoning',
+    question: 'In a code where A = 1, B = 2, ..., Z = 26, CAT = 24. What is DOG?',
+    options: ['24', '26', '28', '30'],
+    correctIndex: 1,
+    explanation: 'D(4) + O(15) + G(7) = 26.',
+  },
+  {
+    id: 'apt-l4',
+    unit: 'Logical Reasoning',
+    question: 'Statements: All laptops are computers. Some computers are tablets. Conclusion: Some laptops are tablets.',
+    options: [
+      'Definitely true',
+      'Definitely false',
+      'Does not necessarily follow',
+      'Always true by symmetry',
+    ],
+    correctIndex: 2,
+    explanation: 'The "some computers" that are tablets need not overlap with laptops, so the conclusion does not follow.',
+  },
+  {
+    id: 'apt-l5',
+    unit: 'Logical Reasoning',
+    question: 'Pointing to a photo, Riya says, "He is the only son of my mother’s father." How is the man related to Riya?',
+    options: ['Brother', 'Maternal Uncle', 'Cousin', 'Father'],
+    correctIndex: 1,
+    explanation: 'Mother’s father is maternal grandfather; his only son is Riya’s maternal uncle.',
+  },
+
+  // Data & CS Logic
+  {
+    id: 'apt-d1',
+    unit: 'Data & Logic',
+    question: 'The average of 5 numbers is 24. When one number is removed, the average of the remaining 4 becomes 20. What was the removed number?',
+    options: ['36', '40', '44', '48'],
+    correctIndex: 1,
+    explanation: 'Sum of 5 numbers = 5 × 24 = 120; sum of 4 numbers = 4 × 20 = 80; removed = 120 - 80 = 40.',
+  },
+  {
+    id: 'apt-d2',
+    unit: 'Data & Logic',
+    question: 'What is the Compound Interest on ₹10,000 at 10% per annum for 2 years, compounded annually?',
+    options: ['₹2,000', '₹2,100', '₹2,200', '₹1,210'],
+    correctIndex: 1,
+    explanation: 'Amount = 10000 × (1.1)² = ₹12,100; CI = 12,100 - 10,000 = ₹2,100.',
+  },
+  {
+    id: 'apt-d3',
+    unit: 'Data & Logic',
+    question: 'How many distinct 4-letter arrangements can be formed using all letters of the word CODE?',
+    options: ['12', '16', '24', '32'],
+    correctIndex: 2,
+    explanation: 'CODE has 4 distinct letters, so permutations = 4! = 4 × 3 × 2 × 1 = 24.',
+  },
+  {
+    id: 'apt-d4',
+    unit: 'Data & Logic',
+    question: 'A college lab grew from 200 students in Sem 1 to 250 students in Sem 2. What is the percentage growth?',
+    options: ['20%', '25%', '30%', '50%'],
+    correctIndex: 1,
+    explanation: 'Growth = (250 - 200) / 200 × 100 = 50 / 200 × 100 = 25%.',
+  },
+];

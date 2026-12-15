@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import {
   ArrowRight,
   BookOpen,
+  Brain,
   Download,
   FileText,
   LogOut,
@@ -26,6 +27,7 @@ import {
   BBA_SUBJECTS,
 } from './data/bbaSyllabus';
 import { SubjectWorkspace, type TabKey } from './components/SubjectWorkspace';
+import { AptitudeHub } from './components/AptitudeHub';
 import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
 import { ResenceLogo } from './components/ResenceLogo';
 import {
@@ -44,6 +46,7 @@ interface RouteState {
   tab: TabKey;
   spec: SpecializationKey;
   track: HonoursTrackKey;
+  aptitude: boolean;
 }
 
 interface BeforeInstallPromptEvent extends Event {
@@ -51,7 +54,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide', 'mcq'];
+const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide', 'flashcards', 'mock', 'mcq'];
 const VALID_SPECS: SpecializationKey[] = ['group-a', 'group-b', 'group-c'];
 const VALID_TRACKS: HonoursTrackKey[] = ['honours', 'honours-research'];
 
@@ -93,13 +96,16 @@ function parseRouteFromLocation(): RouteState {
   const track: HonoursTrackKey =
     rawTrack && VALID_TRACKS.includes(rawTrack) ? rawTrack : 'honours';
 
-  return { degree, sem, subjectId, tab, spec, track };
+  const aptitude = params.get('view') === 'aptitude';
+
+  return { degree, sem, subjectId, tab, spec, track, aptitude };
 }
 
 function buildUrl(next: RouteState): string {
   const params = new URLSearchParams();
   if (next.spec !== 'group-a') params.set('spec', next.spec);
   if (next.track !== 'honours') params.set('track', next.track);
+  if (next.aptitude) params.set('view', 'aptitude');
   if (next.subjectId && next.tab !== 'videos') params.set('tab', next.tab);
 
   const base = next.subjectId
@@ -124,6 +130,7 @@ export function App() {
   const [selectedSem, setSelectedSem] = useState<number>(initial.sem);
   const [selectedSpec, setSelectedSpec] = useState<SpecializationKey>(initial.spec);
   const [honoursTrack, setHonoursTrack] = useState<HonoursTrackKey>(initial.track);
+  const [showAptitude, setShowAptitude] = useState<boolean>(initial.aptitude);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initial.subjectId);
   const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
@@ -162,7 +169,7 @@ export function App() {
             setSelectedSem(p.semester);
             setSelectedSpec(pSpec);
             setHonoursTrack(pTrack);
-            if (!window.location.pathname.split('/').filter(Boolean)[3]) {
+            if (!parseRouteFromLocation().subjectId) {
               const targetUrl = buildUrl({
                 degree: p.degree,
                 sem: p.semester,
@@ -170,6 +177,7 @@ export function App() {
                 tab: 'videos',
                 spec: pSpec,
                 track: pTrack,
+                aptitude: parseRouteFromLocation().aptitude,
               });
               window.history.replaceState(null, '', targetUrl);
             }
@@ -194,6 +202,7 @@ export function App() {
       setActiveTab(r.tab);
       setSelectedSpec(r.spec);
       setHonoursTrack(r.track);
+      setShowAptitude(r.aptitude);
       setQuery('');
     };
     window.addEventListener('popstate', onPopState);
@@ -209,6 +218,7 @@ export function App() {
         tab: patch.tab ?? activeTab,
         spec: patch.spec ?? selectedSpec,
         track: patch.track ?? honoursTrack,
+        aptitude: patch.aptitude !== undefined ? patch.aptitude : showAptitude,
       };
       setDegree(next.degree);
       setSelectedSem(next.sem);
@@ -216,6 +226,7 @@ export function App() {
       setActiveTab(next.tab);
       setSelectedSpec(next.spec);
       setHonoursTrack(next.track);
+      setShowAptitude(next.aptitude);
 
       const url = buildUrl(next);
       if (url !== `${window.location.pathname}${window.location.search}`) {
@@ -224,7 +235,7 @@ export function App() {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [degree, selectedSem, selectedSubjectId, activeTab, selectedSpec, honoursTrack]
+    [degree, selectedSem, selectedSubjectId, activeTab, selectedSpec, honoursTrack, showAptitude]
   );
 
   const activeSemesters = degree === 'bba' ? BBA_SEMESTERS : BCA_SEMESTERS;
@@ -331,7 +342,7 @@ export function App() {
               onClick={() => {
                 setQuery('');
                 setSearchOpen(false);
-                navigate({ subjectId: null });
+                navigate({ subjectId: null, aptitude: false });
               }}
             >
               <ResenceLogo size={30} />
@@ -351,7 +362,7 @@ export function App() {
                     className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
                     onClick={() => {
                       setQuery('');
-                      navigate({ degree: 'bca', subjectId: null });
+                      navigate({ degree: 'bca', subjectId: null, aptitude: false });
                     }}
                   >
                     BCA
@@ -361,13 +372,27 @@ export function App() {
                     className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
                     onClick={() => {
                       setQuery('');
-                      navigate({ degree: 'bba', subjectId: null });
+                      navigate({ degree: 'bba', subjectId: null, aptitude: false });
                     }}
                   >
                     BBA
                   </button>
                 </div>
               )}
+
+              <button
+                type="button"
+                className={`pill-btn ${showAptitude ? 'active' : ''}`}
+                onClick={() => {
+                  setQuery('');
+                  setSearchOpen(false);
+                  navigate({ aptitude: !showAptitude, subjectId: null });
+                }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                title="Aptitude & Logical Reasoning"
+              >
+                <Brain size={14} /> Aptitude
+              </button>
 
               <button
                 type="button"
@@ -436,7 +461,9 @@ export function App() {
                   value={query}
                   onChange={(e) => {
                     setQuery(e.target.value);
-                    if (selectedSubjectId) navigate({ subjectId: null }, true);
+                    if (selectedSubjectId || showAptitude) {
+                      navigate({ subjectId: null, aptitude: false }, true);
+                    }
                   }}
                 />
               </div>
@@ -446,7 +473,9 @@ export function App() {
       </header>
 
       <main className="container">
-        {selectedSubject ? (
+        {showAptitude ? (
+          <AptitudeHub onBack={() => navigate({ aptitude: false })} />
+        ) : selectedSubject ? (
           <SubjectWorkspace
             subject={selectedSubject}
             semesterRoman={

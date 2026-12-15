@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  Layers,
   Maximize2,
   Minimize2,
   PlayCircle,
@@ -14,9 +15,12 @@ import {
 } from 'lucide-react';
 import type { SubjectItem } from '../data/syllabus';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
-import { McqPractice } from './McqPractice';
+import { FlashcardDeck } from './FlashcardDeck';
+import { MockTestPanel } from './MockTestPanel';
+import { SEM1_FLASHCARDS } from '../data/sem1Flashcards';
+import { SEM1_MOCKS } from '../data/sem1Mocks';
 
-export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'mcq';
+export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'flashcards' | 'mock' | 'mcq';
 
 interface SubjectWorkspaceProps {
   subject: SubjectItem;
@@ -56,8 +60,15 @@ export function SubjectWorkspace({
     return () => window.removeEventListener('keydown', onKey);
   }, [videoFullscreen, syllabusModalOpen]);
 
-  const hasMcq = subject.id === 'bca-1006t';
-  const effectiveTab: TabKey = activeTab === 'mcq' && !hasMcq ? 'videos' : activeTab;
+  const flashcards = SEM1_FLASHCARDS[subject.id];
+  const mockQuestions = SEM1_MOCKS[subject.id];
+  const hasFlashcards = Boolean(flashcards && flashcards.length > 0);
+  const hasMock = Boolean(mockQuestions && mockQuestions.length > 0);
+
+  let effectiveTab: TabKey = activeTab;
+  if (effectiveTab === 'mcq') effectiveTab = hasMock ? 'mock' : 'videos';
+  if (effectiveTab === 'flashcards' && !hasFlashcards) effectiveTab = 'videos';
+  if (effectiveTab === 'mock' && !hasMock) effectiveTab = 'videos';
 
   const activeVideo =
     selectedVideoIdx !== null ? subject.videos[selectedVideoIdx] ?? null : null;
@@ -140,15 +151,26 @@ export function SubjectWorkspace({
         >
           <Compass size={16} /> Exam Guide
         </button>
-        {hasMcq && (
+        {hasFlashcards && (
           <button
             type="button"
             role="tab"
-            aria-selected={effectiveTab === 'mcq'}
-            className={`tab-btn ${effectiveTab === 'mcq' ? 'active' : ''}`}
-            onClick={() => onTabChange('mcq')}
+            aria-selected={effectiveTab === 'flashcards'}
+            className={`tab-btn ${effectiveTab === 'flashcards' ? 'active' : ''}`}
+            onClick={() => onTabChange('flashcards')}
           >
-            <CheckSquare size={16} /> MCQ Practice
+            <Layers size={16} /> Flashcards
+          </button>
+        )}
+        {hasMock && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === 'mock'}
+            className={`tab-btn ${effectiveTab === 'mock' ? 'active' : ''}`}
+            onClick={() => onTabChange('mock')}
+          >
+            <CheckSquare size={16} /> Mock Test
           </button>
         )}
       </div>
@@ -358,7 +380,13 @@ export function SubjectWorkspace({
         </div>
       )}
 
-      {effectiveTab === 'mcq' && hasMcq && <McqPractice />}
+      {effectiveTab === 'flashcards' && flashcards && (
+        <FlashcardDeck subjectTitle={subject.title} cards={flashcards} />
+      )}
+
+      {effectiveTab === 'mock' && mockQuestions && (
+        <MockTestPanel subjectTitle={subject.title} questions={mockQuestions} />
+      )}
 
       {effectiveTab === 'guide' && (
         <div className="panel-card" style={{ display: 'grid', gap: '18px' }}>
@@ -372,7 +400,7 @@ export function SubjectWorkspace({
               <div className="units-list">
                 <div className="unit-box">
                   <h4>External Theory / Objective Assessment (100 Marks)</h4>
-                  <p>As per CCSU BCA NEP syllabus, BCA 1006T is a 2-credit VAC-I course evaluated for 100 External marks. Use the MCQ Practice tab to drill all 4 units.</p>
+                  <p>As per CCSU BCA NEP syllabus, BCA 1006T is a 2-credit VAC-I course evaluated for 100 External marks. Use the Mock Test tab to drill all 4 units.</p>
                 </div>
               </div>
             ) : (
@@ -438,14 +466,24 @@ export function SubjectWorkspace({
           <Compass size={18} />
           <span>Guide</span>
         </button>
-        {hasMcq && (
+        {hasFlashcards && (
           <button
             type="button"
-            className={`mobile-nav-item ${effectiveTab === 'mcq' ? 'active' : ''}`}
-            onClick={() => onTabChange('mcq')}
+            className={`mobile-nav-item ${effectiveTab === 'flashcards' ? 'active' : ''}`}
+            onClick={() => onTabChange('flashcards')}
+          >
+            <Layers size={18} />
+            <span>Cards</span>
+          </button>
+        )}
+        {hasMock && (
+          <button
+            type="button"
+            className={`mobile-nav-item ${effectiveTab === 'mock' ? 'active' : ''}`}
+            onClick={() => onTabChange('mock')}
           >
             <CheckSquare size={18} />
-            <span>MCQs</span>
+            <span>Mock</span>
           </button>
         )}
       </nav>
