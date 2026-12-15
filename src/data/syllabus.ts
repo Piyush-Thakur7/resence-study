@@ -103,7 +103,22 @@ const RAW_SUBJECTS: SubjectItem[] = [
     ],
     youtubeSearchQuery: 'Discrete Mathematics Matrices Sets Relations Functions BCA',
     unitNotes: [
-      { unit: 'Core Focus', topics: 'Sets, Relations & Functions, Matrix Algebra (Rank, Eigenvalues, Cayley-Hamilton), and Discrete Mathematics foundations.' },
+      {
+        unit: 'Unit I · Set, Relation, and Function',
+        topics: 'Set, Set Operations, Properties of Set operations, Subset, Venn Diagrams, Cartesian Products. Relations on a Set, Properties of Relations, Representing Relations using matrices and digraphs, Types of Relations, Equivalence Relation, Equivalence relation and partition on set, Closures of Relations, Warshall’s algorithm. Functions, properties of functions (domain, range), composition of functions, surjective (onto), injective (one-to-one) and bijective functions, inverse of functions. Exponential and Logarithmic functions, Polynomial functions, Ceiling and Floor functions.',
+      },
+      {
+        unit: 'Unit II · Counting and Recurrence Relation',
+        topics: 'Basics of counting, Pigeonhole Principle, permutations, combinations, Binomial coefficients, and Binomial Theorem. Recurrence relations, their order, and methods for solving linear recurrence relations with constant coefficients using characteristic equation roots (real roots only). Non-linear recurrence relations and generating functions.',
+      },
+      {
+        unit: 'Unit III · Elementary Graph Theory',
+        topics: 'Basic terminologies of graphs, connected and disconnected graphs, subgraphs, paths, and cycles. Complete graphs, digraphs, weighted graphs, Euler and Hamiltonian graphs, as well as trees, their properties, the concept of spanning trees, and planar graphs, along with definitions and basic results related to these topics.',
+      },
+      {
+        unit: 'Unit IV · Matrix Algebra',
+        topics: 'Types of matrices and their algebraic operations such as addition, subtraction, and multiplication. Determinants, symmetric and skew-symmetric matrices, orthogonal matrices, the rank and inverse of a matrix, and applications of matrices in solving systems of linear equations using Cramer’s Rule. Eigen values, eigenvectors, Cayley-Hamilton Theorem.',
+      },
     ],
     examTips: [
       'Practice matrix rank, inverse, and system of linear equations for 15-mark questions.',
@@ -139,8 +154,22 @@ const RAW_SUBJECTS: SubjectItem[] = [
     ],
     youtubeSearchQuery: 'Computer Architecture Booth algorithm DMA Cache memory Gate Smashers',
     unitNotes: [
-      { unit: 'Digital Logic & Arithmetic', topics: 'Logic gates, K-Map, Booth multiplication algorithm, floating-point representation.' },
-      { unit: 'I/O & Memory Organization', topics: 'DMA, IOP, memory hierarchy, cache mapping (direct, associative, set-associative), virtual memory.' },
+      {
+        unit: 'Unit I · Digital Principles, K-Map, Number Systems & Binary Codes',
+        topics: 'Digital Principles: Definition of digital signals, digital logic, digital computers, Von Neumann Architecture, Boolean Laws, and Theorems. K-Map: Truth tables to K-Map, 2, 3, and 4-variable K-Map, K-Map simplifications, Don’t care conditions, SOP and POS. Number Systems: Decimal, Binary, Octal, Hexadecimal number systems, number system conversions, binary arithmetic, addition and subtraction of BCD, octal arithmetic, hexadecimal arithmetic. Binary Codes: Decimal codes, error detecting and correcting codes, ASCII, EBCDIC, Excess-3 Code, Gray Code.',
+      },
+      {
+        unit: 'Unit II · Combinational & Sequential Circuits, Registers & Counters',
+        topics: 'Combinational Circuits: Half Adder, Full Adder, Subtractor, Decoders, Encoder, Multiplexer, Demultiplexer. Sequential Circuits: Flip-Flops — SR Flip-Flop, D Flip-Flop, J-K Flip-Flop, T Flip-Flop. Registers: 4-bit register with parallel load, shift registers — bidirectional shift register with parallel load. Binary Counters: 4-bit synchronous and asynchronous binary counter.',
+      },
+      {
+        unit: 'Unit III · Basic Computer Organization & Central Processing Unit',
+        topics: 'Basic Computer Organization: Instruction codes, computer registers, computer instructions, timing and control, instruction cycle, memory-reference instructions, input-output interrupt, complete computer description, design of basic computer, design of accumulator logic. Central Processing Unit: Introduction, general register organization, stack organization, instruction formats, addressing modes, data transfer and manipulation, program control, Reduced Instruction Set Computer (RISC), RISC vs CISC.',
+      },
+      {
+        unit: 'Unit IV · Pipeline & Vector Processing, I/O, Arithmetic Algorithms & Memory',
+        topics: 'Pipeline and Vector Processing: Parallel processing, pipelining, arithmetic pipeline, instruction pipeline, RISC pipeline. Input-Output Organization: Peripheral devices, input-output interface, asynchronous data transfer, modes of transfer, priority interrupt, direct memory access (DMA), input-output processor (IOP). Arithmetic Algorithms: Integer multiplication using shift and add, Booth’s algorithm, integer division, floating-point representations. Memory Organization: Memory hierarchy, main memory, auxiliary memory, associative memory, cache memory, virtual memory, memory management hardware.',
+      },
     ],
     examTips: [
       'Draw neat block diagrams for CPU, DMA controller, and Cache mapping — CCSU awards step marks for clean diagrams.',
@@ -165,7 +194,26 @@ const RAW_SUBJECTS: SubjectItem[] = [
     videos: [],
     youtubeSearchQuery: 'Indian Knowledge System IKS Vedas Vedangas Upanishads NEP',
     unitNotes: [
-      { unit: 'Indian Culture & Civilization', topics: 'Ancient Indian education, Vedas, Vedangas, Upangas, Upveda, Purana, Itihasa, and Indian contributions to science & technology.' },
+      {
+        unit: 'Unit I · Introduction to IKS',
+        topics: 'Caturdaśa Vidyāsthānam, 64 Kalas, Shilpa Śāstra, Four Vedas, Vedāṅga, Indian Philosophical Systems, Vedic Schools of Philosophy (Sāṃkhya and Yoga, Nyāya and Vaiśeṣika, Pūrva-Mīmāṃsā and Vedānta), Non-Vedic schools of Philosophical Systems (Cārvāka, Buddhist, Jain), Puranas (Maha-puranas, Upa-Puranas and Sthala-Puranas), Itihasa (Ramayana, Mahabharata), Nīti Śāstras, Subhasitas.',
+      },
+      {
+        unit: 'Unit II · Foundation Concept for Science & Technology',
+        topics: 'Linguistics & Phonetics in Sanskrit (Pāṇini’s), Computational concepts in Aṣṭādhyāyī, Importance of Verbs, Role of Sanskrit in Natural Language Processing, Number System and Units of Measurement, concept of zero and its importance, Large numbers & their representation, Place Value of Numerals, Decimal System, Measurements for time, distance and weight, Unique approaches to represent numbers (Bhūta Saṃkhyā System, Kaṭapayādi System), Pingala and the Binary system, Knowledge Pyramid, Prameya – A Vaiśeṣikan approach to physical reality, constituents of the physical reality, Pramāṇa, Saṃśaya.',
+      },
+      {
+        unit: 'Unit III · Indian Mathematics & Astronomy in IKS',
+        topics: 'Indian Mathematics, Great Mathematicians and their contributions, Arithmetic Operations, Geometry (Śulba Sūtras, Āryabhaṭīya-bhāṣya), value of π, Trigonometry, Algebra, Chandaḥ Śāstra of Pingala, Indian Astronomy, celestial coordinate system, Elements of the Indian Calendar, Āryabhaṭīya and the Siddhantic Tradition, Pañcāṅga – The Indian Calendar System, Astronomical Instruments (Yantras), Jantar Mantar of Raja Jai Singh Sawai.',
+      },
+      {
+        unit: 'Unit IV · Indian Science & Technology in IKS',
+        topics: 'Indian S & T Heritage, sixty-four art forms and occupational skills (64 Kalas), Metals and Metalworking technology (Copper, Gold, Zinc, Mercury, Lead and Silver), Iron & Steel, Dyes and Painting Technology, Town & Planning Architecture in India, Temple Architecture, Vastu Śāstra.',
+      },
+      {
+        unit: 'Unit V · Humanities & Social Sciences in IKS',
+        topics: 'Health, Wellness & Psychology, Ayurveda, Sleep and Food, Role of water in wellbeing, Yoga way of life, Indian approach to Psychology, the Triguṇa System, Body-Mind-Intellect-Consciousness Complex. Governance, Public Administration & Management reference to Ramayana, Arthaśāstra, Kauṭilyan State.',
+      },
     ],
     examTips: [
       'Memorize exact names of 4 Vedas, 6 Vedangas, and key ancient Indian scholars (Aryabhata, Bhaskara, Sushruta, Charaka).',
@@ -179,7 +227,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
     id: 'bca-1004t',
     code: 'BCA 1004T',
     practicalCode: 'BCA 1004P',
-    title: 'Problem Solving Techniques (C Programming)',
+    title: 'Problem Solving Techniques',
     courseType: 'SEC-I',
     credits: 5,
     theoryMarks: '75 Ext + 25 Int',
@@ -199,8 +247,22 @@ const RAW_SUBJECTS: SubjectItem[] = [
     ],
     youtubeSearchQuery: 'C programming flowcharts loops arrays pointers Jenny Lectures',
     unitNotes: [
-      { unit: 'Algorithms & Number Representation', topics: 'Flowcharts, algorithms, Signed Magnitude, 1’s & 2’s complement, IEEE 754, ASCII/Unicode.' },
-      { unit: 'C Constructs', topics: 'Control flow, loops, pattern programs, functions, arrays, strings, pointers, structures.' },
+      {
+        unit: 'Unit I · Problem-Solving and Algorithm Development',
+        topics: 'Problems and Problem Instances, Generalization and Special Cases, Types of Computational Problems, Classification of Problems, Analysis of Problems, Solution Approaches, Algorithm Development, Analysis of Algorithm, Efficiency, Correctness, Role of Data Structures in Problem Solving, Problem-Solving Steps (Understand the Problem, Plan, Execute, and Review), Breaking the Problem into Subproblems, Input/output Specification, Input Validation, Pre and Post Conditions.',
+      },
+      {
+        unit: 'Unit II · Structured Programming, Data Representation & Basic C Constructs',
+        topics: 'Structured Programming Concepts: Sequence (Input/Output/Assignment); Selection (If, If-Else) and Repetition (For, While, Do-While) Statements, Control Structure Stacking and Nesting. Different Kinds of Repetitions: Entry Controlled, Exit Controlled, Counter Controlled, Definite, Indefinite and Sentinel-Controlled repetitions. Pseudocode and Flowcharts, Definition and Characteristics of algorithms, Standard Algorithm Format. Problems Involving Iteration and Nesting: Displaying Patterns and Shapes, Arithmetic and Geometric Progression, Fibonacci, Taylor Series (π, sin(x), cos(x)). Data Representation: Signed Magnitude, 1’s & 2’s Complement, IEEE 754 Floating Point Representation, ASCII, UNICODE. C Language & Basic Constructs: Generations of Programming Languages, Typed vs Typeless, History of C, Empty C Program, scanf(), printf(), Operators, Control Statements, Data Types, Pseudocode to C, Incremental Compilation, Good Coding Practices.',
+      },
+      {
+        unit: 'Unit III · Problems on Numbers and Basic Statistical Operations',
+        topics: 'Extracting Digits of a Number (Left to Right and Right to Left), Palindrome, Prime Number, Prime Factors, Amicable Number, Perfect Number, Armstrong Number, Factorial, Converting Number from One Base to Another. Statistics (Maximum, Minimum, Sum and Average) on a Sequence of Numbers using Sentinel Controlled Repetition. C Language: else-if Ladder, switch Case, Increment/Decrement Operators, break and continue Statements.',
+      },
+      {
+        unit: 'Unit IV · Modular Programming, Arrays & Debugging',
+        topics: 'Modular Programming, Top-Down and Bottom-Up Approaches to Problem Solving, Recursion. Problems on Arrays: Reading and Writing of Array Elements, Maximum, Minimum, Sum, Average, Median and Mode. Sequential and Binary Search. Any one Sorting Algorithm. Matrix Operations. Implementation in C Language: Function Definition and Declaration (Prototype), Role of Return Statement, Recursion, One-Dimensional and Two-Dimensional Arrays, String Functions, Other Operators, Operator Precedence and Associativity. Debugging: identify and fix errors, different types of debugging techniques.',
+      },
     ],
     examTips: [
       'Always dry-run C programs with sample input/output in the exam sheet.',
@@ -226,7 +288,30 @@ const RAW_SUBJECTS: SubjectItem[] = [
     videos: [],
     youtubeSearchQuery: 'General English Remedial Grammar Communication Skills BCA',
     unitNotes: [
-      { unit: 'Grammar & Writing', topics: 'Remedial English grammar, comprehension, technical communication, formal letters, and essay writing.' },
+      {
+        unit: 'Unit I · Vocabulary Building',
+        topics: 'The concept of Word Formation, Root words from foreign languages and their use in English, Acquaintance with prefixes and suffixes from foreign languages in English to form derivatives, Synonyms, antonyms, and standard abbreviations.',
+      },
+      {
+        unit: 'Unit II · Basic Writing Skills',
+        topics: 'Sentence Structures, Use of phrases and clauses in sentences, Importance of proper punctuation, Creating coherence, Organizing principles of paragraphs in documents, Techniques for writing precisely.',
+      },
+      {
+        unit: 'Unit III · Identifying Common Errors in Writing',
+        topics: 'Subject-verb agreement, Noun-pronoun agreement, Misplaced modifiers, Articles, Prepositions, Redundancies, Tenses.',
+      },
+      {
+        unit: 'Unit IV · Nature and Style of Sensible Writing',
+        topics: 'Describing, Defining, Classifying, providing examples or evidence, Writing introduction and conclusion.',
+      },
+      {
+        unit: 'Unit V · Writing Practices',
+        topics: 'Comprehension, Précis Writing, Essay Writing.',
+      },
+      {
+        unit: 'Unit VI · Oral Communication',
+        topics: 'Listening Comprehension, Pronunciation, Intonation, Stress and Rhythm, Common Everyday Situations: Conversations and Dialogues, Communication at Workplace, Interviews, Formal Presentations.',
+      },
     ],
     examTips: ['Focus on formal letter/email formats and error-spotting grammar rules.'],
     expectedQuestions: ['Write a formal application / business letter and correct given grammar sentences.'],
@@ -256,14 +341,29 @@ const RAW_SUBJECTS: SubjectItem[] = [
     title: 'Environmental Science and Sustainability',
     courseType: 'VAC-I',
     credits: 2,
-    theoryMarks: '75 Ext + 25 Int',
+    theoryMarks: '100 Ext (Objective/Theory)',
     syllabusPdf: '/syllabus/BCA1006T_Syllabus.pdf',
     semester: 1,
     category: 'core',
     videos: [],
     youtubeSearchQuery: 'Environmental Science Sustainability Water Air EPA Act 1986 SDG India',
     unitNotes: [
-      { unit: 'Ecosystems & Acts', topics: 'Sustainable development goals, Water Act 1974, Air Act 1981, Environment Protection Act 1986, climate action plan.' },
+      {
+        unit: 'Unit I · Understanding Environment, Natural Resources, and Sustainability',
+        topics: 'Fundamental environmental concepts and their relevance to business operations; Components and segments of the environment, man-environment relationship, historical environmental movements. Concept of sustainability; Classification of natural resources, Land resources (minerals, soil, agricultural crops, forest products, medicinal plants, land cover/use change, land degradation, soil erosion, desertification, deforestation, impacts of mining and dam building on environment, forests, biodiversity, and tribal communities). Water resources (natural/man-made sources, over-exploitation of surface/ground water, floods, droughts, international & interstate water conflicts). Energy resources (renewable & non-renewable, alternate energy, coal, petroleum, natural gas, biogas, agro-residues as biomass). Conservation, equitable use, intergenerational & intragenerational equity, public awareness.',
+      },
+      {
+        unit: 'Unit II · Ecosystems, Biodiversity, and Sustainable Practices',
+        topics: 'Various natural ecosystems, their structure, functions, and ecological characteristics. Importance of biodiversity, threats it faces, and methods used for conservation. Ecosystem resilience, homeostasis, and carrying capacity, sustainable ecosystem management. Strategies for in-situ and ex-situ conservation, nature reserves, and significance of India as a mega-diverse nation.',
+      },
+      {
+        unit: 'Unit III · Social Issues, Legislation, and Practical Applications',
+        topics: 'Dynamic interactions between society and the environment, sustainable development and environmental ethics, role of businesses in SDGs and responsible consumption. Key environmental legislation and judiciary’s role: Water (Prevention and Control of Pollution) Act 1974, Environment (Protection) Act 1986, Air (Prevention and Control of Pollution) Act 1981. Development–Environment conflict (displacement, resettlement, rehabilitation) and compensation for project affected people (PAP). Sustainable Development Goals, India’s National Action Plan on Climate Change (NAPCC) and its major missions, human population growth and demographic changes in India.',
+      },
+      {
+        unit: 'Unit IV · Environmental Pollution, Waste Management, and Sustainable Development',
+        topics: 'Types of environmental pollution (air, water, noise, soil, marine) and their impacts on businesses and communities. Causes of pollution: global climate change, ozone layer depletion, greenhouse effect, acid rain, with focus on pollution episodes in India. Importance of adopting cleaner technologies; Solid waste management; Natural and man-made disasters, their management, and role of businesses in mitigating disaster impacts.',
+      },
     ],
     examTips: ['Remember exact years of Environmental Acts (1974, 1981, 1986) for short 3-mark questions.'],
     expectedQuestions: ['Explain the Environment (Protection) Act 1986 and India’s National Action Plan on Climate Change.'],

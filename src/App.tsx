@@ -51,7 +51,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide'];
+const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide', 'mcq'];
 const VALID_SPECS: SpecializationKey[] = ['group-a', 'group-b', 'group-c'];
 const VALID_TRACKS: HonoursTrackKey[] = ['honours', 'honours-research'];
 

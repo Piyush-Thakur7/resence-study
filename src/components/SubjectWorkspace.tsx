@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  CheckSquare,
   Compass,
   ExternalLink,
   Eye,
@@ -13,8 +14,9 @@ import {
 } from 'lucide-react';
 import type { SubjectItem } from '../data/syllabus';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
+import { McqPractice } from './McqPractice';
 
-export type TabKey = 'videos' | 'notes' | 'papers' | 'guide';
+export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'mcq';
 
 interface SubjectWorkspaceProps {
   subject: SubjectItem;
@@ -53,6 +55,9 @@ export function SubjectWorkspace({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [videoFullscreen, syllabusModalOpen]);
+
+  const hasMcq = subject.id === 'bca-1006t';
+  const effectiveTab: TabKey = activeTab === 'mcq' && !hasMcq ? 'videos' : activeTab;
 
   const activeVideo =
     selectedVideoIdx !== null ? subject.videos[selectedVideoIdx] ?? null : null;
@@ -102,8 +107,8 @@ export function SubjectWorkspace({
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'videos'}
-          className={`tab-btn ${activeTab === 'videos' ? 'active' : ''}`}
+          aria-selected={effectiveTab === 'videos'}
+          className={`tab-btn ${effectiveTab === 'videos' ? 'active' : ''}`}
           onClick={() => onTabChange('videos')}
         >
           <PlayCircle size={16} /> Videos
@@ -111,8 +116,8 @@ export function SubjectWorkspace({
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'notes'}
-          className={`tab-btn ${activeTab === 'notes' ? 'active' : ''}`}
+          aria-selected={effectiveTab === 'notes'}
+          className={`tab-btn ${effectiveTab === 'notes' ? 'active' : ''}`}
           onClick={() => onTabChange('notes')}
         >
           <BookOpen size={16} /> End-Sem Notes
@@ -120,8 +125,8 @@ export function SubjectWorkspace({
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'papers'}
-          className={`tab-btn ${activeTab === 'papers' ? 'active' : ''}`}
+          aria-selected={effectiveTab === 'papers'}
+          className={`tab-btn ${effectiveTab === 'papers' ? 'active' : ''}`}
           onClick={() => onTabChange('papers')}
         >
           <FileText size={16} /> Model Papers
@@ -129,15 +134,26 @@ export function SubjectWorkspace({
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'guide'}
-          className={`tab-btn ${activeTab === 'guide' ? 'active' : ''}`}
+          aria-selected={effectiveTab === 'guide'}
+          className={`tab-btn ${effectiveTab === 'guide' ? 'active' : ''}`}
           onClick={() => onTabChange('guide')}
         >
           <Compass size={16} /> Exam Guide
         </button>
+        {hasMcq && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === 'mcq'}
+            className={`tab-btn ${effectiveTab === 'mcq' ? 'active' : ''}`}
+            onClick={() => onTabChange('mcq')}
+          >
+            <CheckSquare size={16} /> MCQ Practice
+          </button>
+        )}
       </div>
 
-      {activeTab === 'videos' && (
+      {effectiveTab === 'videos' && (
         <div className="panel-card">
           {activeVideo && (
             <div className={`video-player-box ${videoFullscreen ? 'fullscreen' : ''}`}>
@@ -291,7 +307,7 @@ export function SubjectWorkspace({
         </div>
       )}
 
-      {activeTab === 'notes' && (
+      {effectiveTab === 'notes' && (
         <div style={{ display: 'grid', gap: '18px' }}>
           {subject.noteDocs && subject.noteDocs.length > 0 && (
             <div className="panel-card">
@@ -318,7 +334,7 @@ export function SubjectWorkspace({
         </div>
       )}
 
-      {activeTab === 'papers' && (
+      {effectiveTab === 'papers' && (
         <div style={{ display: 'grid', gap: '18px' }}>
           {subject.modelPaperDocs && subject.modelPaperDocs.length > 0 && (
             <div className="panel-card">
@@ -342,26 +358,39 @@ export function SubjectWorkspace({
         </div>
       )}
 
-      {activeTab === 'guide' && (
+      {effectiveTab === 'mcq' && hasMcq && <McqPractice />}
+
+      {effectiveTab === 'guide' && (
         <div className="panel-card" style={{ display: 'grid', gap: '18px' }}>
           <div>
             <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem' }}>
-              CCSU NEP End-Semester Paper Pattern (75 Marks)
+              {subject.id === 'bca-1006t'
+                ? 'CCSU NEP External Exam Pattern (100 Marks)'
+                : 'CCSU NEP End-Semester Paper Pattern (75 Marks)'}
             </h3>
-            <div className="units-list">
-              <div className="unit-box">
-                <h4>Section A — Very Short Answer (5 × 3 = 15 Marks)</h4>
-                <p>All 5 questions compulsory. Write crisp definitions, formulas, or 4–6 lines with a small diagram.</p>
+            {subject.id === 'bca-1006t' ? (
+              <div className="units-list">
+                <div className="unit-box">
+                  <h4>External Theory / Objective Assessment (100 Marks)</h4>
+                  <p>As per CCSU BCA NEP syllabus, BCA 1006T is a 2-credit VAC-I course evaluated for 100 External marks. Use the MCQ Practice tab to drill all 4 units.</p>
+                </div>
               </div>
-              <div className="unit-box">
-                <h4>Section B — Short Answer (2 out of 3 × 7.5 = 15 Marks)</h4>
-                <p>Attempt any 2 out of 3 questions. Include examples, tables, or step-by-step derivations.</p>
+            ) : (
+              <div className="units-list">
+                <div className="unit-box">
+                  <h4>Section A — Very Short Answer (5 × 3 = 15 Marks)</h4>
+                  <p>All 5 questions compulsory. Write crisp definitions, formulas, or 4–6 lines with a small diagram.</p>
+                </div>
+                <div className="unit-box">
+                  <h4>Section B — Short Answer (2 out of 3 × 7.5 = 15 Marks)</h4>
+                  <p>Attempt any 2 out of 3 questions. Include examples, tables, or step-by-step derivations.</p>
+                </div>
+                <div className="unit-box">
+                  <h4>Section C — Detailed / Long Answer (3 out of 5 × 15 = 45 Marks)</h4>
+                  <p>Attempt any 3 out of 5 questions. Full diagrams, algorithms, numericals, and structured subheadings.</p>
+                </div>
               </div>
-              <div className="unit-box">
-                <h4>Section C — Detailed / Long Answer (3 out of 5 × 15 = 45 Marks)</h4>
-                <p>Attempt any 3 out of 5 questions. Full diagrams, algorithms, numericals, and structured subheadings.</p>
-              </div>
-            </div>
+            )}
           </div>
 
           <div>
@@ -379,7 +408,7 @@ export function SubjectWorkspace({
       <nav className="mobile-bottom-nav" aria-label="Subject Sections">
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'videos' ? 'active' : ''}`}
+          className={`mobile-nav-item ${effectiveTab === 'videos' ? 'active' : ''}`}
           onClick={() => onTabChange('videos')}
         >
           <PlayCircle size={18} />
@@ -387,7 +416,7 @@ export function SubjectWorkspace({
         </button>
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'notes' ? 'active' : ''}`}
+          className={`mobile-nav-item ${effectiveTab === 'notes' ? 'active' : ''}`}
           onClick={() => onTabChange('notes')}
         >
           <BookOpen size={18} />
@@ -395,7 +424,7 @@ export function SubjectWorkspace({
         </button>
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'papers' ? 'active' : ''}`}
+          className={`mobile-nav-item ${effectiveTab === 'papers' ? 'active' : ''}`}
           onClick={() => onTabChange('papers')}
         >
           <FileText size={18} />
@@ -403,12 +432,22 @@ export function SubjectWorkspace({
         </button>
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'guide' ? 'active' : ''}`}
+          className={`mobile-nav-item ${effectiveTab === 'guide' ? 'active' : ''}`}
           onClick={() => onTabChange('guide')}
         >
           <Compass size={18} />
           <span>Guide</span>
         </button>
+        {hasMcq && (
+          <button
+            type="button"
+            className={`mobile-nav-item ${effectiveTab === 'mcq' ? 'active' : ''}`}
+            onClick={() => onTabChange('mcq')}
+          >
+            <CheckSquare size={18} />
+            <span>MCQs</span>
+          </button>
+        )}
       </nav>
 
       {/* View Syllabus First -> Download Inside Viewer Modal */}
