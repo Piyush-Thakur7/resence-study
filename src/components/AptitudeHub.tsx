@@ -28,6 +28,7 @@ export function AptitudeHub({ onBack }: AptitudeHubProps) {
       </div>
 
       <MockTestPanel
+        subjectId="aptitude"
         subjectTitle="Aptitude & Logical Reasoning"
         questions={APTITUDE_QUESTIONS}
       />

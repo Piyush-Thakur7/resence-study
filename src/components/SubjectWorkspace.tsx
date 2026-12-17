@@ -241,7 +241,7 @@ export function SubjectWorkspace({
 
           <div className="video-cards-grid">
             {subject.videos.map((v, idx) => (
-              <div key={v.embedUrl} className="video-card">
+              <div key={`${v.embedUrl}-${idx}`} className="video-card">
                 <div style={{ flex: '1 1 320px' }}>
                   <div className="video-badges">
                     <span
@@ -381,11 +381,19 @@ export function SubjectWorkspace({
       )}
 
       {effectiveTab === 'flashcards' && flashcards && (
-        <FlashcardDeck subjectTitle={subject.title} cards={flashcards} />
+        <FlashcardDeck
+          subjectId={subject.id}
+          subjectTitle={subject.title}
+          cards={flashcards}
+        />
       )}
 
       {effectiveTab === 'mock' && mockQuestions && (
-        <MockTestPanel subjectTitle={subject.title} questions={mockQuestions} />
+        <MockTestPanel
+          subjectId={subject.id}
+          subjectTitle={subject.title}
+          questions={mockQuestions}
+        />
       )}
 
       {effectiveTab === 'guide' && (
@@ -496,7 +504,12 @@ export function SubjectWorkspace({
             if (e.target === e.currentTarget) setSyllabusModalOpen(false);
           }}
         >
-          <div className="modal-card">
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${subject.code} Official CCSU Syllabus`}
+          >
             <div className="modal-header">
               <div>
                 <strong style={{ fontSize: '1rem' }}>

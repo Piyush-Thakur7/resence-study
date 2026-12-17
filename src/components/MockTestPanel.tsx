@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, RotateCcw, Trophy, XCircle } from 'lucide-react';
 import type { MockQuestion } from '../data/sem1Mocks';
+import { recordMockCompletion } from '../lib/studyProgress';
 
 interface MockTestPanelProps {
+  subjectId: string;
   subjectTitle: string;
   questions: MockQuestion[];
 }
 
-export function MockTestPanel({ subjectTitle, questions }: MockTestPanelProps) {
+export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPanelProps) {
   const units = useMemo(() => Array.from(new Set(questions.map((q) => q.unit))), [questions]);
   const [unitFilter, setUnitFilter] = useState<string>('ALL');
   const [mode, setMode] = useState<'practice' | 'timed'>('practice');
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [attemptId, setAttemptId] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(() => questions.length * 60);
 
   const visibleQuestions = useMemo(
@@ -43,10 +46,28 @@ export function MockTestPanel({ subjectTitle, questions }: MockTestPanelProps) {
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [mode, submitted, visibleQuestions.length]);
+  }, [mode, submitted, visibleQuestions.length, attemptId]);
 
   const answeredCount = visibleQuestions.filter((q) => answers[q.id] !== undefined).length;
   const correctCount = visibleQuestions.filter((q) => answers[q.id] === q.correctIndex).length;
+  const recordedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const allFullPracticeDone =
+      mode === 'practice' &&
+      unitFilter === 'ALL' &&
+      visibleQuestions.length > 0 &&
+      answeredCount === visibleQuestions.length;
+    const timedDone = mode === 'timed' && submitted && visibleQuestions.length > 0;
+    if (allFullPracticeDone || timedDone) {
+      const key = `${subjectId}-${unitFilter}-${mode}-${answeredCount}-${correctCount}`;
+      if (recordedRef.current !== key) {
+        recordedRef.current = key;
+        const pct = Math.round((correctCount / Math.max(visibleQuestions.length, 1)) * 100);
+        recordMockCompletion(subjectId, pct);
+      }
+    }
+  }, [answeredCount, correctCount, mode, subjectId, submitted, unitFilter, visibleQuestions.length]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -66,6 +87,7 @@ export function MockTestPanel({ subjectTitle, questions }: MockTestPanelProps) {
     setAnswers({});
     setSubmitted(false);
     setSecondsLeft(visibleQuestions.length * 60);
+    setAttemptId((a) => a + 1);
   };
 
   return (
@@ -101,7 +123,7 @@ export function MockTestPanel({ subjectTitle, questions }: MockTestPanelProps) {
                 fontWeight: 600,
                 padding: '6px 12px',
                 borderRadius: '999px',
-                background: 'var(--surface-2, rgba(127,127,127,0.1))',
+                background: 'var(--surface-subtle)',
               }}
             >
               <Clock size={14} /> {formatTime(secondsLeft)}

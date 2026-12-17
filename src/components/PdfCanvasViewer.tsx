@@ -242,7 +242,7 @@ export function PdfCanvasViewer({
 
         <div className="viewer-canvas-area" ref={areaRef}>
           {loading && <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>Loading document…</p>}
-          {error && <p style={{ color: '#991b1b', fontSize: '0.88rem' }}>Unable to render: {error}</p>}
+          {error && <p style={{ color: 'var(--danger, #991b1b)', fontSize: '0.88rem' }}>Unable to render: {error}</p>}
           {!loading && !error && <canvas ref={canvasRef} />}
         </div>
       </div>

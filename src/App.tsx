@@ -4,11 +4,17 @@ import {
   ArrowRight,
   BookOpen,
   Brain,
+  CheckSquare,
   Download,
+  FileArchive,
   FileText,
+  Info,
+  Layers,
   LogOut,
+  Moon,
   PlayCircle,
   Search,
+  Sun,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -26,10 +32,27 @@ import {
   BBA_SPECIALIZATION_LABELS,
   BBA_SUBJECTS,
 } from './data/bbaSyllabus';
+import { SEM1_FLASHCARDS } from './data/sem1Flashcards';
+import { SEM1_MOCKS } from './data/sem1Mocks';
 import { SubjectWorkspace, type TabKey } from './components/SubjectWorkspace';
 import { AptitudeHub } from './components/AptitudeHub';
+import { PyqHub } from './components/PyqHub';
+import { AboutHub } from './components/AboutHub';
+import {
+  QuickAccessStrip,
+  RecentAndAnnouncements,
+  WelcomeHero,
+  formatTrackLine,
+} from './components/DashboardWidgets';
 import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
 import { ResenceLogo } from './components/ResenceLogo';
+import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
+import {
+  getRecentSubjects,
+  getStudyStats,
+  recordRecentSubject,
+} from './lib/studyProgress';
+import { getSubjectVisual } from './lib/subjectVisuals';
 import {
   getUserProfile,
   isFirebaseConfigured,
@@ -39,6 +62,8 @@ import {
   type UserProfile,
 } from './lib/firebase';
 
+export type AppView = 'home' | 'aptitude' | 'pyqs' | 'about';
+
 interface RouteState {
   degree: DegreeKey;
   sem: number;
@@ -46,7 +71,7 @@ interface RouteState {
   tab: TabKey;
   spec: SpecializationKey;
   track: HonoursTrackKey;
-  aptitude: boolean;
+  view: AppView;
 }
 
 interface BeforeInstallPromptEvent extends Event {
@@ -96,16 +121,20 @@ function parseRouteFromLocation(): RouteState {
   const track: HonoursTrackKey =
     rawTrack && VALID_TRACKS.includes(rawTrack) ? rawTrack : 'honours';
 
-  const aptitude = params.get('view') === 'aptitude';
+  const rawView = params.get('view');
+  let view: AppView = 'home';
+  if (rawView === 'aptitude' || rawView === 'pyqs' || rawView === 'about') {
+    view = rawView;
+  }
 
-  return { degree, sem, subjectId, tab, spec, track, aptitude };
+  return { degree, sem, subjectId, tab, spec, track, view };
 }
 
 function buildUrl(next: RouteState): string {
   const params = new URLSearchParams();
   if (next.spec !== 'group-a') params.set('spec', next.spec);
   if (next.track !== 'honours') params.set('track', next.track);
-  if (next.aptitude) params.set('view', 'aptitude');
+  if (next.view !== 'home') params.set('view', next.view);
   if (next.subjectId && next.tab !== 'videos') params.set('tab', next.tab);
 
   const base = next.subjectId
@@ -116,6 +145,7 @@ function buildUrl(next: RouteState): string {
 }
 
 export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -130,10 +160,16 @@ export function App() {
   const [selectedSem, setSelectedSem] = useState<number>(initial.sem);
   const [selectedSpec, setSelectedSpec] = useState<SpecializationKey>(initial.spec);
   const [honoursTrack, setHonoursTrack] = useState<HonoursTrackKey>(initial.track);
-  const [showAptitude, setShowAptitude] = useState<boolean>(initial.aptitude);
+  const [activeView, setActiveView] = useState<AppView>(initial.view);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initial.subjectId);
   const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
+  const [progressTick, setProgressTick] = useState(0);
+
+  // Sync theme to DOM
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   // Capture PWA Install Prompt
   useEffect(() => {
@@ -169,7 +205,8 @@ export function App() {
             setSelectedSem(p.semester);
             setSelectedSpec(pSpec);
             setHonoursTrack(pTrack);
-            if (!parseRouteFromLocation().subjectId) {
+            const loc = parseRouteFromLocation();
+            if (!loc.subjectId) {
               const targetUrl = buildUrl({
                 degree: p.degree,
                 sem: p.semester,
@@ -177,7 +214,7 @@ export function App() {
                 tab: 'videos',
                 spec: pSpec,
                 track: pTrack,
-                aptitude: parseRouteFromLocation().aptitude,
+                view: loc.view,
               });
               window.history.replaceState(null, '', targetUrl);
             }
@@ -202,8 +239,9 @@ export function App() {
       setActiveTab(r.tab);
       setSelectedSpec(r.spec);
       setHonoursTrack(r.track);
-      setShowAptitude(r.aptitude);
+      setActiveView(r.view);
       setQuery('');
+      setProgressTick((t) => t + 1);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -218,7 +256,7 @@ export function App() {
         tab: patch.tab ?? activeTab,
         spec: patch.spec ?? selectedSpec,
         track: patch.track ?? honoursTrack,
-        aptitude: patch.aptitude !== undefined ? patch.aptitude : showAptitude,
+        view: patch.view ?? activeView,
       };
       setDegree(next.degree);
       setSelectedSem(next.sem);
@@ -226,7 +264,26 @@ export function App() {
       setActiveTab(next.tab);
       setSelectedSpec(next.spec);
       setHonoursTrack(next.track);
-      setShowAptitude(next.aptitude);
+      setActiveView(next.view);
+
+      if (next.subjectId) {
+        const subObj =
+          (next.degree === 'bba' ? BBA_SUBJECTS : BCA_SUBJECTS).find(
+            (s) => s.id === next.subjectId
+          ) ??
+          BCA_SUBJECTS.find((s) => s.id === next.subjectId) ??
+          BBA_SUBJECTS.find((s) => s.id === next.subjectId);
+        if (subObj) {
+          recordRecentSubject({
+            id: subObj.id,
+            degree: next.degree,
+            sem: subObj.semester,
+            code: subObj.code,
+            title: subObj.title,
+          });
+        }
+      }
+      setProgressTick((t) => t + 1);
 
       const url = buildUrl(next);
       if (url !== `${window.location.pathname}${window.location.search}`) {
@@ -235,7 +292,7 @@ export function App() {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [degree, selectedSem, selectedSubjectId, activeTab, selectedSpec, honoursTrack, showAptitude]
+    [degree, selectedSem, selectedSubjectId, activeTab, selectedSpec, honoursTrack, activeView]
   );
 
   const activeSemesters = degree === 'bba' ? BBA_SEMESTERS : BCA_SEMESTERS;
@@ -289,6 +346,28 @@ export function App() {
   const mainSubjects = semesterSubjects.filter((s) => s.category !== 'elective-or');
   const orSubjects = semesterSubjects.filter((s) => s.category === 'elective-or');
 
+  const studyStats = useMemo(() => {
+    void progressTick;
+    return getStudyStats();
+  }, [progressTick]);
+
+  const recentSubjects = useMemo(() => {
+    void progressTick;
+    return getRecentSubjects();
+  }, [progressTick]);
+
+  const openFirstFlashcards = useCallback(() => {
+    setQuery('');
+    setSearchOpen(false);
+    navigate({
+      degree: 'bca',
+      sem: 1,
+      subjectId: 'bca-1001t',
+      tab: 'flashcards',
+      view: 'home',
+    });
+  }, [navigate]);
+
   if (!authReady || profileLoading) {
     return (
       <div className="auth-shell">
@@ -315,6 +394,7 @@ export function App() {
             degree: saved.degree,
             sem: saved.semester,
             subjectId: null,
+            view: 'home',
             spec:
               saved.degree === 'bca' && VALID_SPECS.includes(saved.specialization as SpecializationKey)
                 ? (saved.specialization as SpecializationKey)
@@ -331,6 +411,16 @@ export function App() {
 
   const firstName = (profile?.displayName || user?.displayName || 'Student').split(' ')[0];
   const greeting = getTimeGreeting();
+  const profileSummary = profile
+    ? `${profile.degree.toUpperCase()} NEP · Sem ${profile.semester}${
+        profile.degree === 'bba' && profile.semester >= 5
+          ? ` · ${BBA_SPECIALIZATION_LABELS[profile.specialization] || profile.specialization}`
+          : profile.degree === 'bca' && profile.semester >= 3
+          ? ` · ${BCA_SPEC_LABELS[profile.specialization as SpecializationKey] || profile.specialization}`
+          : ''
+      }`
+    : '';
+  const trackLine = formatTrackLine(Boolean(profile), degree, semMeta.roman, profileSummary);
 
   return (
     <div>
@@ -342,7 +432,7 @@ export function App() {
               onClick={() => {
                 setQuery('');
                 setSearchOpen(false);
-                navigate({ subjectId: null, aptitude: false });
+                navigate({ subjectId: null, view: 'home' });
               }}
             >
               <ResenceLogo size={30} />
@@ -362,7 +452,7 @@ export function App() {
                     className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
                     onClick={() => {
                       setQuery('');
-                      navigate({ degree: 'bca', subjectId: null, aptitude: false });
+                      navigate({ degree: 'bca', subjectId: null, view: 'home' });
                     }}
                   >
                     BCA
@@ -372,7 +462,7 @@ export function App() {
                     className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
                     onClick={() => {
                       setQuery('');
-                      navigate({ degree: 'bba', subjectId: null, aptitude: false });
+                      navigate({ degree: 'bba', subjectId: null, view: 'home' });
                     }}
                   >
                     BBA
@@ -382,16 +472,60 @@ export function App() {
 
               <button
                 type="button"
-                className={`pill-btn ${showAptitude ? 'active' : ''}`}
+                className={`pill-btn nav-pill ${activeView === 'pyqs' && !selectedSubject ? 'active' : ''}`}
                 onClick={() => {
                   setQuery('');
                   setSearchOpen(false);
-                  navigate({ aptitude: !showAptitude, subjectId: null });
+                  navigate({
+                    view: activeView === 'pyqs' && !selectedSubject ? 'home' : 'pyqs',
+                    subjectId: null,
+                  });
                 }}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                title="Previous Year & Model Question Papers"
+              >
+                <FileArchive size={14} /> <span className="nav-pill-label">PYQs</span>
+              </button>
+
+              <button
+                type="button"
+                className={`pill-btn nav-pill ${activeView === 'aptitude' && !selectedSubject ? 'active' : ''}`}
+                onClick={() => {
+                  setQuery('');
+                  setSearchOpen(false);
+                  navigate({
+                    view: activeView === 'aptitude' && !selectedSubject ? 'home' : 'aptitude',
+                    subjectId: null,
+                  });
+                }}
                 title="Aptitude & Logical Reasoning"
               >
-                <Brain size={14} /> Aptitude
+                <Brain size={14} /> <span className="nav-pill-label">Aptitude</span>
+              </button>
+
+              <button
+                type="button"
+                className={`pill-btn nav-pill ${activeView === 'about' && !selectedSubject ? 'active' : ''}`}
+                onClick={() => {
+                  setQuery('');
+                  setSearchOpen(false);
+                  navigate({
+                    view: activeView === 'about' && !selectedSubject ? 'home' : 'about',
+                    subjectId: null,
+                  });
+                }}
+                title="About Resence Study & NEP 4-Year Guide"
+              >
+                <Info size={14} /> <span className="nav-pill-label">About</span>
+              </button>
+
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+                aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+                title={theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+              >
+                {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
               </button>
 
               <button
@@ -461,8 +595,8 @@ export function App() {
                   value={query}
                   onChange={(e) => {
                     setQuery(e.target.value);
-                    if (selectedSubjectId || showAptitude) {
-                      navigate({ subjectId: null, aptitude: false }, true);
+                    if (selectedSubjectId || activeView !== 'home') {
+                      navigate({ subjectId: null, view: 'home' }, true);
                     }
                   }}
                 />
@@ -473,8 +607,16 @@ export function App() {
       </header>
 
       <main className="container">
-        {showAptitude ? (
-          <AptitudeHub onBack={() => navigate({ aptitude: false })} />
+        {activeView === 'aptitude' && !selectedSubject ? (
+          <AptitudeHub onBack={() => navigate({ view: 'home' })} />
+        ) : activeView === 'pyqs' && !selectedSubject ? (
+          <PyqHub
+            initialDegree={degree}
+            initialSemester={selectedSem}
+            onBack={() => navigate({ view: 'home' })}
+          />
+        ) : activeView === 'about' && !selectedSubject ? (
+          <AboutHub onBack={() => navigate({ view: 'home' })} />
         ) : selectedSubject ? (
           <SubjectWorkspace
             subject={selectedSubject}
@@ -484,7 +626,14 @@ export function App() {
             }
             activeTab={activeTab}
             onTabChange={(tab) => navigate({ tab })}
-            onBack={() => navigate({ sem: selectedSubject.semester, subjectId: null })}
+            onBack={() =>
+              navigate({
+                degree: profile ? profile.degree : degree,
+                sem: profile ? profile.semester : selectedSubject.semester,
+                subjectId: null,
+                view: 'home',
+              })
+            }
           />
         ) : query.trim() ? (
           <section className="sem-section app-fade">
@@ -511,15 +660,22 @@ export function App() {
               </div>
             ) : (
               <div className="subjects-grid">
-                {searchResults.map((sub) => (
+                {searchResults.map((sub, idx) => (
                   <SubjectCard
                     key={sub.id}
                     subject={sub}
+                    index={idx}
                     showSemTag
                     onOpen={() => {
                       setQuery('');
                       setSearchOpen(false);
-                      navigate({ degree, sem: sub.semester, subjectId: sub.id, tab: 'videos' });
+                      navigate({
+                        degree,
+                        sem: sub.semester,
+                        subjectId: sub.id,
+                        tab: 'videos',
+                        view: 'home',
+                      });
                     }}
                   />
                 ))}
@@ -528,25 +684,39 @@ export function App() {
           </section>
         ) : (
           <div className="app-fade">
-            {/* Compact Personalized Greeting Banner */}
-            <section className="greeting-banner">
-              <div>
-                <h2 className="greeting-title">
-                  {greeting}, {firstName}
-                </h2>
-                <p className="greeting-sub">
-                  {profile
-                    ? `${profile.degree.toUpperCase()} NEP · Sem ${profile.semester}${
-                        profile.degree === 'bba' && profile.semester >= 5
-                          ? ` · ${BBA_SPECIALIZATION_LABELS[profile.specialization] || profile.specialization}`
-                          : profile.degree === 'bca' && profile.semester >= 3
-                          ? ` · ${BCA_SPEC_LABELS[profile.specialization as SpecializationKey] || profile.specialization}`
-                          : ''
-                      }`
-                    : `${degree.toUpperCase()} NEP · Sem ${semMeta.roman} · Sign in to save your track`}
-                </p>
-              </div>
-            </section>
+            {/* Welcome Hero + Real Study Progress */}
+            <WelcomeHero
+              greeting={greeting}
+              firstName={firstName}
+              trackLine={trackLine}
+              stats={studyStats}
+              onOpenPyqs={() => navigate({ view: 'pyqs', subjectId: null })}
+              onOpenFlashcards={openFirstFlashcards}
+            />
+
+            {/* Quick-Access Colourful Cards */}
+            <QuickAccessStrip
+              onOpenPyqs={() => navigate({ view: 'pyqs', subjectId: null })}
+              onOpenAptitude={() => navigate({ view: 'aptitude', subjectId: null })}
+              onOpenFlashcards={openFirstFlashcards}
+              onOpenAbout={() => navigate({ view: 'about', subjectId: null })}
+            />
+
+            {/* Recently Accessed & Updates */}
+            <RecentAndAnnouncements
+              recents={recentSubjects}
+              onOpenRecent={(item) =>
+                navigate({
+                  degree: item.degree,
+                  sem: item.sem,
+                  subjectId: item.id,
+                  tab: 'videos',
+                  view: 'home',
+                })
+              }
+              onOpenPyqs={() => navigate({ view: 'pyqs', subjectId: null })}
+              onOpenAbout={() => navigate({ view: 'about', subjectId: null })}
+            />
 
             {/* Horizontal Semester Rail (Guest / No Saved Profile only) */}
             {!profile && (
@@ -561,13 +731,11 @@ export function App() {
                       className={`sem-rail-pill ${selectedSem === s.sem ? 'active' : ''}`}
                       onClick={() => {
                         setQuery('');
-                        navigate({ sem: s.sem, subjectId: null });
+                        navigate({ sem: s.sem, subjectId: null, view: 'home' });
                       }}
                     >
                       <span className="sem-rail-title">Sem {s.roman}</span>
-                      <span className="sem-rail-meta">
-                        {s.totalCredits} Credits
-                      </span>
+                      <span className="sem-rail-meta">{s.totalCredits} Credits</span>
                     </button>
                   ))}
                 </div>
@@ -624,23 +792,32 @@ export function App() {
               </section>
             )}
 
-            {/* Main Subjects */}
+            {/* Main Subjects (Circled exitMilestone badge cleanly removed per Tanya feedback) */}
             <section style={{ marginTop: '6px' }}>
               <div className="subjects-header">
                 <h2 className="subjects-heading">
                   {degree.toUpperCase()} Sem {semMeta.roman} Subjects
                 </h2>
-                <span className="subjects-note">{semMeta.exitMilestone}</span>
+                <span className="subjects-count-copy">
+                  {semesterSubjects.length} {semesterSubjects.length === 1 ? 'Course' : 'Courses'}
+                </span>
               </div>
 
               <div className="subjects-grid">
-                {mainSubjects.map((sub) => (
+                {mainSubjects.map((sub, idx) => (
                   <SubjectCard
                     key={sub.id}
                     subject={sub}
+                    index={idx}
                     onOpen={() => {
                       setQuery('');
-                      navigate({ degree, sem: sub.semester, subjectId: sub.id, tab: 'videos' });
+                      navigate({
+                        degree,
+                        sem: sub.semester,
+                        subjectId: sub.id,
+                        tab: 'videos',
+                        view: 'home',
+                      });
                     }}
                   />
                 ))}
@@ -658,13 +835,20 @@ export function App() {
                     </div>
                   </div>
                   <div className="subjects-grid" style={{ marginBottom: 0 }}>
-                    {orSubjects.map((sub) => (
+                    {orSubjects.map((sub, idx) => (
                       <SubjectCard
                         key={sub.id}
                         subject={sub}
+                        index={idx}
                         onOpen={() => {
                           setQuery('');
-                          navigate({ degree, sem: sub.semester, subjectId: sub.id, tab: 'videos' });
+                          navigate({
+                            degree,
+                            sem: sub.semester,
+                            subjectId: sub.id,
+                            tab: 'videos',
+                            view: 'home',
+                          });
                         }}
                       />
                     ))}
@@ -678,7 +862,23 @@ export function App() {
 
       <footer className="container site-footer">
         <span>Resence Study — Notes, Model Papers &amp; Exam Guide</span>
-        <span>© 2026 Resence</span>
+        <div className="footer-links">
+          <button
+            type="button"
+            className="text-link-btn"
+            onClick={() => navigate({ view: 'pyqs', subjectId: null })}
+          >
+            PYQ Archive
+          </button>
+          <button
+            type="button"
+            className="text-link-btn"
+            onClick={() => navigate({ view: 'about', subjectId: null })}
+          >
+            About &amp; NEP Guide
+          </button>
+          <span>© 2026 Resence</span>
+        </div>
       </footer>
     </div>
   );
@@ -686,22 +886,38 @@ export function App() {
 
 function SubjectCard({
   subject,
+  index,
   showSemTag = false,
   onOpen,
 }: {
   subject: SubjectItem;
+  index: number;
   showSemTag?: boolean;
   onOpen: () => void;
 }) {
+  const visual = getSubjectVisual(subject);
+  const Icon = visual.icon;
   const hasNotesPdf = (subject.noteDocs?.length ?? 0) > 0;
   const hasModelPapers = (subject.modelPaperDocs?.length ?? 0) > 0;
   const hasVideo = subject.videos.length > 0;
+  const hasFlashcards = Boolean(SEM1_FLASHCARDS[subject.id]?.length);
+  const hasMock = Boolean(SEM1_MOCKS[subject.id]?.length);
 
   return (
-    <button type="button" className="subject-card" onClick={onOpen}>
+    <button
+      type="button"
+      className={`subject-card accent-${visual.accent} card-stagger`}
+      style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
+      onClick={onOpen}
+    >
       <div>
         <div className="subject-top">
-          <span className="code-badge">{subject.code}</span>
+          <div className="subject-id-group">
+            <span className="subject-icon-pill" aria-hidden="true">
+              <Icon size={15} />
+            </span>
+            <span className="code-badge">{subject.code}</span>
+          </div>
           <span className="type-badge">
             {showSemTag ? `Sem ${subject.semester} · ` : ''}
             {subject.courseType} · {subject.credits} Cr
@@ -710,26 +926,38 @@ function SubjectCard({
 
         <h3 className="subject-title">{subject.title}</h3>
         <div className="subject-meta">
-          {subject.practicalCode ? `Practical: ${subject.practicalCode}` : 'Theory / Workshop'}
+          {subject.practicalCode
+            ? `Practical: ${subject.practicalCode}`
+            : `${visual.categoryLabel} · Theory`}
         </div>
       </div>
 
       <div className="subject-foot">
-        <span style={{ display: 'inline-flex', gap: '10px', alignItems: 'center' }}>
-          <span style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-            <PlayCircle size={13} /> {hasVideo ? 'Video' : 'Lectures'}
+        <div className="resource-chips">
+          <span className="rchip">
+            <PlayCircle size={12} /> {hasVideo ? 'Video' : 'Lectures'}
           </span>
-          <span style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-            <BookOpen size={13} /> {hasNotesPdf ? 'Notes PDF' : 'Summary'}
+          <span className="rchip">
+            <BookOpen size={12} /> {hasNotesPdf ? 'Notes' : 'Summary'}
           </span>
           {hasModelPapers && (
-            <span style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
-              <FileText size={13} /> {subject.modelPaperDocs!.length}{' '}
+            <span className="rchip">
+              <FileText size={12} /> {subject.modelPaperDocs!.length}{' '}
               {subject.modelPaperDocs!.length === 1 ? 'Paper' : 'Papers'}
             </span>
           )}
-        </span>
-        <ArrowRight size={14} />
+          {hasFlashcards && (
+            <span className="rchip highlight">
+              <Layers size={12} /> Cards
+            </span>
+          )}
+          {hasMock && (
+            <span className="rchip highlight">
+              <CheckSquare size={12} /> Mock
+            </span>
+          )}
+        </div>
+        <ArrowRight size={14} className="subject-arrow" />
       </div>
     </button>
   );
