@@ -265,13 +265,13 @@ const RAW_SUBJECTS: SubjectItem[] = [
       },
     ],
     examTips: [
-      'Always dry-run C programs with sample input/output in the exam sheet.',
-      'Practice pattern-printing loops and 2’s complement conversions.',
+      'Practice C programs for Dec 2025 CCSU staples: Armstrong, Palindrome, Prime, Perfect, Fibonacci, and 2D Matrix ops.',
+      'Explain Algorithms, Flowcharts & Sentinel loops cleanly; use Taylor series & IEEE 754 from End-Sem Notes for extra edge.',
     ],
     expectedQuestions: [
-      'Explain IEEE 754 single-precision floating point representation with an example.',
-      'Write a C program to check prime / palindrome / Fibonacci using functions and recursion.',
-      'Differentiate between call by value and call by reference using pointers.',
+      'Write a switch-case C program to check Palindrome, Armstrong, Prime, or Perfect number.',
+      'Write C programs for Bubble Sort, Binary Search, and 2D Matrix Multiplication with <string.h> usage.',
+      'Draw a flowchart for a Sentinel-Controlled loop and explain Nested Patterns + Iterative/Recursive Fibonacci.',
     ],
   },
   {
@@ -674,6 +674,9 @@ const RAW_SUBJECTS: SubjectItem[] = [
       { title: '50 Q&A Master (English)', url: '/resources/sem3/BCA3003T_Software_Engineering_50_QA_English.pdf' },
       { title: '50 Q&A Master (Hinglish)', url: '/resources/sem3/BCA3003T_Software_Engineering_50_QA_Hinglish.pdf' },
     ],
+    modelPaperDocs: [
+      { title: 'BCA 3003T Model Paper 1 (M–1 Solved)', url: '/resources/sem3/BCA3003T_Model_Paper_QB.pdf' },
+    ],
     unitNotes: [
       { unit: 'SDLC & Models', topics: 'Waterfall, Iterative, Prototyping, Spiral, Agile & Scrum, SRS document.' },
       { unit: 'Design, Metrics & Testing', topics: 'Cohesion & Coupling, DFD, COCOMO, Black-box vs White-box testing, Unit/Integration/System testing.' },
@@ -831,6 +834,9 @@ const RAW_SUBJECTS: SubjectItem[] = [
     youtubeSearchQuery: 'Disaster Management NDMA SDMA Risk Assessment India',
     noteDocs: [
       { title: 'Disaster Management Viva Master (Hinglish)', url: '/resources/sem3/BCA3008_Disaster_Management_Viva_Master_Hinglish.pdf' },
+    ],
+    modelPaperDocs: [
+      { title: 'BCA 3008P-C Model Paper 1 (M–1 Solved)', url: '/resources/sem3/BCA3008C_Model_Paper_QB.pdf' },
     ],
     unitNotes: [{ unit: 'Practical Workshop', topics: 'Hazards vs Disasters, NDMA/SDMA/DDMA framework, risk assessment, emergency preparedness & response.' }],
     examTips: ['Practical-only workshop (100 marks). Revise NDMA full forms and Disaster Management cycle.'],

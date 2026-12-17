@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Brain,
+  FileText,
+  Layers,
+  PlayCircle,
+  ShieldCheck,
+} from 'lucide-react';
 import { ResenceLogo } from './ResenceLogo';
 import type { User } from 'firebase/auth';
 import {
@@ -35,93 +43,184 @@ export function LoginGate({ onGuestContinue }: LoginGateProps) {
     }
   };
 
+  const [previewTab, setPreviewTab] = useState<'notes' | 'paper' | 'videos' | 'cards'>('notes');
+
+  const previewCopy: Record<'notes' | 'paper' | 'videos' | 'cards', { tag: string; headline: string; meta: string }> = {
+    notes: {
+      tag: 'UNIT-WISE NOTES · PDF',
+      headline: 'Every unit broken down in plain Hinglish & exam-ready diagrams',
+      meta: 'Official syllabus-verified concepts, comparison tables & formulas for 122 BCA/BBA courses.',
+    },
+    paper: {
+      tag: 'CCSU M–SERIES · SOLVED',
+      headline: '12-page university booklet format — Section A (5×3), B (2×7.5), C (3×15)',
+      meta: '3-page CCSU exam paper followed by full solved answer key & memory cues.',
+    },
+    videos: {
+      tag: 'VERIFIED PLAYLISTS · IN-APP',
+      headline: 'Curated YouTube lectures matched to your exact semester & units',
+      meta: 'Play verified Gate Smashers, Jenny, CodeWithHarry & Dwivedi Guidance playlists inside.',
+    },
+    cards: {
+      tag: '459+ 3D FLASHCARDS & 120Q APTITUDE',
+      headline: 'Active recall decks across Sem I–VIII + randomized 40-Q mock exams',
+      meta: 'Test unit-by-unit or full mixed exams with explanations revealed after submit.',
+    },
+  };
+
+  const activePreview = previewCopy[previewTab];
+
   return (
-    <div className="auth-split">
-      <div className="auth-showcase">
-        <div className="auth-showcase-inner">
-          <div className="auth-brand-pill">
-            <ResenceLogo size={26} />
-            <span>Resence Study</span>
+    <div className="landing-shell">
+      <div className="landing-grid">
+        {/* Left: Purposeful Student-First Product Showcase */}
+        <section className="landing-hero" aria-label="Resence Study overview">
+          <div className="landing-topbar">
+            <div className="landing-brand">
+              <ResenceLogo size={32} />
+              <div>
+                <div className="brand-title-compact">Resence Study</div>
+                <div className="landing-brand-sub">CCSU NEP Academic Workspace · BCA &amp; BBA</div>
+              </div>
+            </div>
+            <span className="landing-edition-pill">2025–26 &amp; 2026–27 NEP</span>
           </div>
-          <h1 className="auth-hero-title">
-            End-semester prep, built around your exact CCSU syllabus.
+
+          <h1 className="landing-title">
+            End-semester clarity, mapped directly to your CCSU syllabus.
           </h1>
-          <p className="auth-hero-sub">
-            Structured for BCA &amp; BBA NEP (2025–26 &amp; 2026–27 batches). Sign in once to lock in your degree, semester, and specialization.
+          <p className="landing-lead">
+            Built for BCA &amp; BBA students under the 4-year NEP framework. Access unit-wise revision notes, CCSU-pattern solved model papers, verified lecture playlists, 3D flashcards, and randomized aptitude tests in one calm workspace.
           </p>
 
-          <div className="auth-features">
-            <div className="auth-feature-item">
-              <strong>Official Syllabus Viewer</strong>
-              <span>Inspect subject-wise CCSU NEP PDFs inside the portal before downloading.</span>
+          <div className="landing-stats" role="list" aria-label="Platform highlights">
+            <div className="landing-stat-pill" role="listitem">
+              <strong>122</strong>
+              <span>BCA &amp; BBA Courses (Sem I–VIII)</span>
             </div>
-            <div className="auth-feature-item">
-              <strong>Notes &amp; 75-Mark Model Papers</strong>
-              <span>Read-only unit summaries, question banks, and solved papers per subject.</span>
+            <div className="landing-stat-pill" role="listitem">
+              <strong>Section A·B·C</strong>
+              <span>CCSU Pattern Notes &amp; M–Series</span>
             </div>
-            <div className="auth-feature-item">
-              <strong>Unit-Wise &amp; One-Shot Lectures</strong>
-              <span>Curated playlists mapped to every unit, playable right inside the app.</span>
+            <div className="landing-stat-pill" role="listitem">
+              <strong>459+ · 120Q</strong>
+              <span>3D Flashcards &amp; Aptitude Bank</span>
             </div>
           </div>
-        </div>
-      </div>
 
-      <div className="auth-pane">
-        <div className="auth-card">
-          <div className="auth-kicker">
-            <ResenceLogo size={22} /> CCSU NEP PORTAL
-          </div>
-          <h2 className="auth-title">Sign in to continue</h2>
-          <p className="auth-sub">
-            Save your BCA or BBA track and resume from any device.
-          </p>
-
-          {!isFirebaseConfigured ? (
-            <div className="auth-notice">
-              Firebase authentication is being connected. You can preview the full portal as a guest right now.
+          {/* Interactive Frosted Preview Card */}
+          <div className="landing-preview-card" aria-label="Interactive workspace preview">
+            <div className="landing-preview-head">
+              <div>
+                <span className="code-badge">BCA 3002T</span>
+                <strong className="landing-preview-subject">Database Management Systems</strong>
+              </div>
+              <span className="landing-preview-sem">Sem III · 5 Cr</span>
             </div>
-          ) : (
+
+            <div className="landing-preview-tabs" role="tablist" aria-label="Preview study resources">
+              {(
+                [
+                  { id: 'notes', label: 'Notes', icon: BookOpen },
+                  { id: 'paper', label: 'Model Paper', icon: FileText },
+                  { id: 'videos', label: 'Videos', icon: PlayCircle },
+                  { id: 'cards', label: 'Cards & Test', icon: Layers },
+                ] as const
+              ).map((item) => {
+                const TabIcon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={previewTab === item.id}
+                    className={`pill-btn ${previewTab === item.id ? 'active' : ''}`}
+                    onClick={() => setPreviewTab(item.id)}
+                  >
+                    <TabIcon size={13} /> {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="landing-preview-body">
+              <div className="landing-preview-kicker">{activePreview.tag}</div>
+              <div className="landing-preview-title">{activePreview.headline}</div>
+              <p className="landing-preview-copy">{activePreview.meta}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Right: Frosted Glass Sign-In & Instant Guest Access */}
+        <section className="landing-auth-pane" aria-label="Sign in or browse free">
+          <div className="auth-card landing-auth-card">
+            <div className="auth-kicker">
+              <Brain size={14} /> STUDENT ACCESS PORTAL
+            </div>
+            <h2 className="auth-title">Start studying now</h2>
+            <p className="auth-sub">
+              Sign in to lock your degree, semester &amp; specialization across devices — or open all subjects instantly as a guest.
+            </p>
+
             <div className="auth-actions">
+              {!isFirebaseConfigured ? (
+                <div className="auth-notice">
+                  Cloud profile sync is offline in this environment. Full notes, papers &amp; mocks are open below.
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="auth-btn primary"
+                    disabled={busy !== null}
+                    onClick={() => handleLogin('google')}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#EA4335" d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.31 0 3.26 2.69 1.27 6.61l3.67 2.85C5.81 6.86 8.65 5 12 5z" />
+                      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.7 2.87c2.16-2 3.72-4.94 3.72-8.69z" />
+                      <path fill="#FBBC05" d="M4.94 14.54A7.2 7.2 0 014.56 12c0-.88.15-1.74.38-2.54L1.27 6.61A11.96 11.96 0 000 12c0 1.94.46 3.77 1.27 5.39l3.67-2.85z" />
+                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.7-2.87c-1.08.72-2.45 1.16-4.23 1.16-3.35 0-6.19-2.26-7.2-5.3l-3.67 2.85C3.26 21.31 7.31 24 12 24z" />
+                    </svg>
+                    <span>{busy === 'google' ? 'Connecting Google…' : 'Continue with Google'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="auth-btn"
+                    disabled={busy !== null}
+                    onClick={() => handleLogin('github')}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+                    </svg>
+                    <span>{busy === 'github' ? 'Connecting GitHub…' : 'Continue with GitHub'}</span>
+                  </button>
+                </>
+              )}
+
+              <div className="landing-divider">
+                <span>or explore immediately</span>
+              </div>
+
               <button
                 type="button"
-                className="auth-btn primary"
-                disabled={busy !== null}
-                onClick={() => handleLogin('google')}
+                className="auth-btn landing-guest-btn"
+                onClick={onGuestContinue}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#EA4335" d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.31 0 3.26 2.69 1.27 6.61l3.67 2.85C5.81 6.86 8.65 5 12 5z" />
-                  <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.7 2.87c2.16-2 3.72-4.94 3.72-8.69z" />
-                  <path fill="#FBBC05" d="M4.94 14.54A7.2 7.2 0 014.56 12c0-.88.15-1.74.38-2.54L1.27 6.61A11.96 11.96 0 000 12c0 1.94.46 3.77 1.27 5.39l3.67-2.85z" />
-                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.7-2.87c-1.08.72-2.45 1.16-4.23 1.16-3.35 0-6.19-2.26-7.2-5.3l-3.67 2.85C3.26 21.31 7.31 24 12 24z" />
-                </svg>
-                <span>{busy === 'google' ? 'Connecting Google…' : 'Continue with Google'}</span>
-              </button>
-              <button
-                type="button"
-                className="auth-btn"
-                disabled={busy !== null}
-                onClick={() => handleLogin('github')}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-                </svg>
-                <span>{busy === 'github' ? 'Connecting GitHub…' : 'Continue with GitHub'}</span>
+                <span>Browse Full Portal Free as Guest</span>
+                <ArrowRight size={15} />
               </button>
             </div>
-          )}
 
-          {error && <p className="auth-error">{error}</p>}
+            {error && <p className="auth-error">{error}</p>}
 
-          <div className="auth-footer">
-            <button type="button" className="text-link-btn" onClick={onGuestContinue}>
-              Continue as Guest
-            </button>
-            <span className="auth-sec-tag">
-              <ShieldCheck size={13} /> Secured by Firebase Auth
-            </span>
+            <div className="auth-footer">
+              <span className="auth-sec-tag">
+                <ShieldCheck size={13} /> Secured by Firebase Auth
+              </span>
+              <span className="auth-sec-tag">Resence · Built for CCSU Students</span>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
