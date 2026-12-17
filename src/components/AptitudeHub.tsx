@@ -22,7 +22,7 @@ export function AptitudeHub({ onBack }: AptitudeHubProps) {
             <Brain size={22} /> Aptitude &amp; Logical Reasoning
           </h2>
           <p className="workspace-meta">
-            {APTITUDE_QUESTIONS.length} Verified Questions · Quantitative Aptitude · Logical Reasoning · Data &amp; CS Logic · Verbal Ability · Practice &amp; 40-Q Timed Mock
+            {APTITUDE_QUESTIONS.length} Verified Questions · 40-Q Randomized Exam &amp; Unit-Wise Tests (Score Evaluated on Submit)
           </p>
         </div>
       </div>

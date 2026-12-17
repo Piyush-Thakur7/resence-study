@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock, RotateCcw, Trophy, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, RotateCcw, Shuffle, Trophy, XCircle } from 'lucide-react';
 import type { MockQuestion } from '../data/sem1Mocks';
-import { recordMockCompletion } from '../lib/studyProgress';
+import { addStudySeconds, recordMockCompletion } from '../lib/studyProgress';
 
 interface MockTestPanelProps {
   subjectId: string;
@@ -9,50 +9,74 @@ interface MockTestPanelProps {
   questions: MockQuestion[];
 }
 
+function seededShuffle<T>(items: T[], seed: number): T[] {
+  const arr = [...items];
+  let s = (seed + 1) * 9301 + 49297;
+  for (let i = arr.length - 1; i > 0; i--) {
+    s = (s * 9301 + 49297) % 233280;
+    const j = Math.floor((s / 233280) * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPanelProps) {
   const units = useMemo(() => Array.from(new Set(questions.map((q) => q.unit))), [questions]);
   const [unitFilter, setUnitFilter] = useState<string>('ALL');
-  const [mode, setMode] = useState<'practice' | 'timed' | 'timed40'>('practice');
-  const isTimed = mode !== 'practice';
-  const canRun40 = questions.length >= 40;
+  // Default strictly to deferred 'test' mode: evaluate only after submission
+  const [mode, setMode] = useState<'test' | 'study'>('test');
+  const [examSize, setExamSize] = useState<40 | 'ALL'>(() => (questions.length >= 40 ? 40 : 'ALL'));
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [attemptId, setAttemptId] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(() => questions.length * 60);
+  const [attemptSeed, setAttemptSeed] = useState(() => Math.floor(Date.now() % 10000) + 1);
 
   const visibleQuestions = useMemo(() => {
-    if (mode === 'timed40') {
-      // Balanced 40-question paper: round-robin across units, rotated per attempt
-      const byUnit = units.map((u) => questions.filter((q) => q.unit === u));
+    if (unitFilter !== 'ALL') {
+      const unitPool = questions.filter((q) => q.unit === unitFilter);
+      const shuffled = seededShuffle(unitPool, attemptSeed + unitFilter.length);
+      return shuffled.slice(0, Math.min(40, shuffled.length));
+    }
+
+    if (examSize === 40 && questions.length >= 40) {
+      // Stratified randomized 40-question paper balanced evenly across all units
+      const perUnitLists = units.map((u, idx) =>
+        seededShuffle(
+          questions.filter((q) => q.unit === u),
+          attemptSeed + idx * 131
+        )
+      );
       const picked: MockQuestion[] = [];
       let round = 0;
-      while (picked.length < 40 && byUnit.some((list) => list.length > round)) {
-        for (const list of byUnit) {
+      while (picked.length < 40 && perUnitLists.some((list) => list.length > round)) {
+        for (const list of perUnitLists) {
           if (list.length > round && picked.length < 40) {
-            picked.push(list[(round + attemptId) % list.length]);
+            picked.push(list[round]);
           }
         }
         round += 1;
       }
-      return Array.from(new Map(picked.map((q) => [q.id, q])).values());
+      return seededShuffle(picked, attemptSeed + 77);
     }
-    return unitFilter === 'ALL' ? questions : questions.filter((q) => q.unit === unitFilter);
-  }, [questions, unitFilter, mode, units, attemptId]);
+
+    return seededShuffle(questions, attemptSeed);
+  }, [questions, unitFilter, examSize, units, attemptSeed]);
+
+  const [secondsLeft, setSecondsLeft] = useState(() => visibleQuestions.length * 60);
 
   useEffect(() => {
     setUnitFilter('ALL');
+    setExamSize(questions.length >= 40 ? 40 : 'ALL');
   }, [questions]);
 
-  // Reset when switching subject, filter, or mode
   useEffect(() => {
     setAnswers({});
     setSubmitted(false);
     setSecondsLeft(visibleQuestions.length * 60);
-  }, [questions, unitFilter, mode, visibleQuestions.length]);
+  }, [questions, unitFilter, mode, examSize, attemptSeed, visibleQuestions.length]);
 
-  // Wall-clock countdown in timed mock mode
+  // Wall-clock timer during active test mode
   useEffect(() => {
-    if (!isTimed || submitted || visibleQuestions.length === 0) return;
+    if (mode !== 'test' || submitted || visibleQuestions.length === 0) return;
     const deadline = Date.now() + visibleQuestions.length * 60 * 1000;
     const timer = window.setInterval(() => {
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -62,28 +86,45 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isTimed, submitted, visibleQuestions.length, attemptId]);
+  }, [mode, submitted, visibleQuestions.length, attemptSeed]);
+
+  // Track real active test time when visible
+  useEffect(() => {
+    if (submitted) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        addStudySeconds(subjectId, 15);
+      }
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [subjectId, submitted]);
 
   const answeredCount = visibleQuestions.filter((q) => answers[q.id] !== undefined).length;
   const correctCount = visibleQuestions.filter((q) => answers[q.id] === q.correctIndex).length;
   const recordedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const allFullPracticeDone =
-      mode === 'practice' &&
-      unitFilter === 'ALL' &&
-      visibleQuestions.length > 0 &&
-      answeredCount === visibleQuestions.length;
-    const timedDone = isTimed && submitted && visibleQuestions.length > 0;
-    if (allFullPracticeDone || timedDone) {
-      const key = `${subjectId}-${unitFilter}-${mode}-${answeredCount}-${correctCount}`;
+    const studyFinished =
+      mode === 'study' && visibleQuestions.length > 0 && answeredCount === visibleQuestions.length;
+    const testFinished = mode === 'test' && submitted && visibleQuestions.length > 0;
+    if (testFinished || studyFinished) {
+      const key = `${subjectId}-${unitFilter}-${mode}-${attemptSeed}-${answeredCount}-${correctCount}`;
       if (recordedRef.current !== key) {
         recordedRef.current = key;
         const pct = Math.round((correctCount / Math.max(visibleQuestions.length, 1)) * 100);
         recordMockCompletion(subjectId, pct);
       }
     }
-  }, [answeredCount, correctCount, isTimed, mode, subjectId, submitted, unitFilter, visibleQuestions.length]);
+  }, [answeredCount, attemptSeed, correctCount, mode, subjectId, submitted, unitFilter, visibleQuestions.length]);
+
+  const unitBreakdown = useMemo(() => {
+    const visibleUnits = Array.from(new Set(visibleQuestions.map((q) => q.unit)));
+    return visibleUnits.map((u) => {
+      const items = visibleQuestions.filter((q) => q.unit === u);
+      const right = items.filter((q) => answers[q.id] === q.correctIndex).length;
+      return { unit: u, total: items.length, right };
+    });
+  }, [visibleQuestions, answers]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -92,19 +133,21 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
   };
 
   const handleSelect = (questionId: string, optionIdx: number) => {
-    if (mode === 'practice') {
+    if (mode === 'study') {
       setAnswers((prev) => (prev[questionId] !== undefined ? prev : { ...prev, [questionId]: optionIdx }));
     } else if (!submitted) {
+      // In Test mode, let user change selection freely until final submission
       setAnswers((prev) => ({ ...prev, [questionId]: optionIdx }));
     }
   };
 
-  const handleReset = () => {
+  const handleRetake = () => {
     setAnswers({});
     setSubmitted(false);
-    setSecondsLeft(visibleQuestions.length * 60);
-    setAttemptId((a) => a + 1);
+    setAttemptSeed((s) => s + 17);
   };
+
+  const pctScore = Math.round((correctCount / Math.max(visibleQuestions.length, 1)) * 100);
 
   return (
     <div className="panel-card" style={{ display: 'grid', gap: '16px' }}>
@@ -119,22 +162,22 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
       >
         <div>
           <h3 style={{ margin: 0, fontSize: '1.05rem' }}>
-            {mode === 'timed40'
-              ? '40-Q Timed Mock (40 min)'
-              : mode === 'timed'
-              ? 'Timed Mock Test'
-              : 'Topic / Unit Practice'}{' '}
+            {unitFilter === 'ALL'
+              ? examSize === 40 && questions.length >= 40
+                ? '40-Q Randomized Exam'
+                : `Full Exam (${visibleQuestions.length} Qs)`
+              : `${unitFilter} Test (${visibleQuestions.length} Qs)`}{' '}
             · {subjectTitle}
           </h3>
           <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-            {isTimed
-              ? 'Answer all questions before submitting to view your score and explanations.'
-              : 'Instant answer check with syllabus-verified explanations.'}
+            {mode === 'test'
+              ? 'Answers & explanations unlock after you submit. Retake draws a fresh randomized set.'
+              : 'Instant answer check enabled for topic revision.'}
           </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          {isTimed && (
+          {mode === 'test' && (
             <span
               style={{
                 display: 'inline-flex',
@@ -159,32 +202,45 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
               background: 'var(--surface-subtle)',
             }}
           >
-            {mode === 'practice' || submitted
+            {mode === 'study' || submitted
               ? `Score: ${correctCount} / ${visibleQuestions.length}`
-              : `Answered: ${answeredCount} / ${visibleQuestions.length}`}
+              : `Attempted: ${answeredCount} / ${visibleQuestions.length}`}
           </span>
           <button
             type="button"
             className="pill-btn"
-            onClick={handleReset}
-            disabled={answeredCount === 0 && !submitted}
+            onClick={handleRetake}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            <RotateCcw size={14} /> Reset
+            <Shuffle size={14} /> New Set
           </button>
         </div>
       </div>
 
-      {/* Mode Switch + Unit Filter */}
+      {/* Scope (40-Q Mixed vs Unit-Wise) & Mode Switch */}
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {questions.length >= 40 && (
+            <button
+              type="button"
+              className={`pill-btn ${unitFilter === 'ALL' && examSize === 40 ? 'active' : ''}`}
+              onClick={() => {
+                setUnitFilter('ALL');
+                setExamSize(40);
+              }}
+            >
+              40-Q Mixed Exam
+            </button>
+          )}
           <button
             type="button"
-            className={`pill-btn ${unitFilter === 'ALL' ? 'active' : ''}`}
-            onClick={() => setUnitFilter('ALL')}
-            disabled={mode === 'timed40'}
+            className={`pill-btn ${unitFilter === 'ALL' && examSize === 'ALL' ? 'active' : ''}`}
+            onClick={() => {
+              setUnitFilter('ALL');
+              setExamSize('ALL');
+            }}
           >
-            Full Subject ({questions.length})
+            Full Bank ({questions.length})
           </button>
           {units.map((u) => (
             <button
@@ -192,7 +248,6 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
               type="button"
               className={`pill-btn ${unitFilter === u ? 'active' : ''}`}
               onClick={() => setUnitFilter(u)}
-              disabled={mode === 'timed40'}
             >
               {u}
             </button>
@@ -202,50 +257,47 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
         <div style={{ display: 'flex', gap: '6px' }}>
           <button
             type="button"
-            className={`pill-btn ${mode === 'practice' ? 'active' : ''}`}
-            onClick={() => setMode('practice')}
+            className={`pill-btn ${mode === 'test' ? 'active' : ''}`}
+            onClick={() => setMode('test')}
           >
-            Practice Mode
+            Exam Mode
           </button>
           <button
             type="button"
-            className={`pill-btn ${mode === 'timed' ? 'active' : ''}`}
-            onClick={() => setMode('timed')}
+            className={`pill-btn ${mode === 'study' ? 'active' : ''}`}
+            onClick={() => setMode('study')}
           >
-            Timed Mock
+            Instant Check
           </button>
-          {canRun40 && (
-            <button
-              type="button"
-              className={`pill-btn ${mode === 'timed40' ? 'active' : ''}`}
-              onClick={() => setMode('timed40')}
-            >
-              40-Q Timed Mock
-            </button>
-          )}
         </div>
       </div>
 
-      {isTimed && submitted && (
-        <div
-          className="unit-box"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            flexWrap: 'wrap',
-            borderColor: 'var(--accent, #2563eb)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-            <Trophy size={18} />
-            Result: {correctCount} / {visibleQuestions.length} (
-            {Math.round((correctCount / Math.max(visibleQuestions.length, 1)) * 100)}%)
+      {mode === 'test' && submitted && (
+        <div className="unit-box" style={{ display: 'grid', gap: '12px', borderColor: 'var(--accent, #2563eb)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '1rem' }}>
+              <Trophy size={18} />
+              Final Score: {correctCount} / {visibleQuestions.length} ({pctScore}%)
+            </div>
+            <button
+              type="button"
+              className="download-syllabus-btn"
+              onClick={handleRetake}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <RotateCcw size={14} /> Retake (New Random Questions)
+            </button>
           </div>
-          <span style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-            Review explanations below.
-          </span>
+
+          {unitBreakdown.length > 1 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {unitBreakdown.map((item) => (
+                <span key={item.unit} className="vbadge">
+                  {item.unit}: {item.right}/{item.total}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -253,7 +305,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
         {visibleQuestions.map((q, idx) => {
           const picked = answers[q.id];
           const isAnswered = picked !== undefined;
-          const showFeedback = mode === 'practice' ? isAnswered : submitted;
+          const showFeedback = mode === 'study' ? isAnswered : submitted;
           const isCorrect = picked === q.correctIndex;
 
           return (
@@ -302,10 +354,10 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
                     }
                   } else if (selected) {
                     borderColor = 'var(--accent, #2563eb)';
-                    background = 'rgba(37, 99, 235, 0.08)';
+                    background = 'rgba(37, 99, 235, 0.1)';
                   }
 
-                  const lockBtn = mode === 'practice' ? isAnswered : submitted;
+                  const lockBtn = mode === 'study' ? isAnswered : submitted;
 
                   return (
                     <button
@@ -354,14 +406,19 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
         })}
       </div>
 
-      {isTimed && !submitted && visibleQuestions.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      {mode === 'test' && !submitted && visibleQuestions.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+            {answeredCount === visibleQuestions.length
+              ? 'All questions answered — ready to evaluate.'
+              : `Attempted ${answeredCount} of ${visibleQuestions.length} questions. You can change choices or submit anytime.`}
+          </span>
           <button
             type="button"
             className="download-syllabus-btn"
             onClick={() => setSubmitted(true)}
           >
-            Submit Mock Test ({answeredCount}/{visibleQuestions.length})
+            Submit Test &amp; Evaluate ({answeredCount}/{visibleQuestions.length})
           </button>
         </div>
       )}

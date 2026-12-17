@@ -29,7 +29,7 @@ interface PyqHubProps {
 
 export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) {
   const [degree, setDegree] = useState<DegreeKey>(initialDegree);
-  const [paperTab, setPaperTab] = useState<PaperTypeKey>('official-pyq');
+  const [paperTab, setPaperTab] = useState<PaperTypeKey>('model-paper');
   const [semester, setSemester] = useState<number>(initialSemester);
   const [subjectId, setSubjectId] = useState<string>('ALL');
   const [year, setYear] = useState<string>('ALL');
@@ -104,14 +104,13 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
         <div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
             <button type="button" className="back-btn" style={{ marginBottom: 0 }} onClick={onBack}>
-              <ArrowLeft size={14} /> Back to Dashboard
+              <ArrowLeft size={14} /> Back to Subjects
             </button>
 
-            {/* Suggested Breadcrumb: RESENCE → PYQs → Semester → Subject → Year → Question Paper */}
-            <nav className="pyq-breadcrumb" aria-label="PYQ Navigation Path">
+            <nav className="pyq-breadcrumb" aria-label="Model Papers Navigation Path">
               <span>RESENCE</span>
               <ChevronRight size={12} />
-              <strong>PYQs</strong>
+              <strong>Model Papers</strong>
               <ChevronRight size={12} />
               <span>{semester === 0 ? 'All Semesters' : `Sem ${selectedSemMeta?.roman ?? semester}`}</span>
               {activeSubjectObj && (
@@ -129,9 +128,9 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
             </nav>
           </div>
 
-          <h2 className="workspace-title">Previous Year &amp; Model Papers Archive</h2>
+          <h2 className="workspace-title">Model Papers &amp; Question Banks</h2>
           <p className="workspace-meta">
-            Organized by semester, subject, and year — official university PYQs kept strictly separate from model papers &amp; question banks.
+            CCSU NEP-pattern solved model papers and chapter question banks organized by degree, semester, and subject.
           </p>
         </div>
 
@@ -159,20 +158,8 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
         </div>
       </div>
 
-      {/* Strict Paper Type Tabs */}
+      {/* Paper Category Tabs (Model Papers first; University Reference Papers only when available) */}
       <div className="pyq-type-tabs" role="tablist" aria-label="Paper Category">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={paperTab === 'official-pyq'}
-          className={`pyq-type-tab ${paperTab === 'official-pyq' ? 'active' : ''}`}
-          onClick={() => {
-            setPaperTab('official-pyq');
-            setYear('ALL');
-          }}
-        >
-          <FileArchive size={15} /> Official CCSU PYQs ({officialCount})
-        </button>
         <button
           type="button"
           role="tab"
@@ -183,8 +170,22 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
             setYear('ALL');
           }}
         >
-          <FileText size={15} /> Model Papers &amp; Question Banks ({modelCount})
+          <FileText size={15} /> Solved Model Papers &amp; Question Banks ({modelCount})
         </button>
+        {officialCount > 0 && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={paperTab === 'official-pyq'}
+            className={`pyq-type-tab ${paperTab === 'official-pyq' ? 'active' : ''}`}
+            onClick={() => {
+              setPaperTab('official-pyq');
+              setYear('ALL');
+            }}
+          >
+            <FileArchive size={15} /> CCSU Reference Papers ({officialCount})
+          </button>
+        )}
       </div>
 
       {/* Filters Toolbar */}
@@ -253,40 +254,22 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
         <div className="panel-card pyq-empty-card">
           <div className="pyq-empty-head">
             <AlertCircle size={18} />
-            <h3>Verified Official {degree.toUpperCase()} PYQ PDFs (2022–2026) — Pending Archive Upload</h3>
+            <h3>No University Reference Scans Published for Selected Scope</h3>
           </div>
           <p className="pyq-empty-copy">
-            Resence Study strictly separates <strong>official CCSU university exam scans</strong> from internal practice sets so you never mistake a model paper for an official question paper. Direct public university PDFs for these subjects are being verified and added progressively.
+            Many CCSU NEP 2020 courses are newly introduced without archived multi-year papers yet. Switch to <strong>Solved Model Papers &amp; Question Banks</strong> for complete CCSU-format papers.
           </p>
-          <div className="pyq-pending-grid">
-            {(subjectId === 'ALL' ? subjectsForSem.slice(0, 6) : subjectsForSem.filter((s) => s.id === subjectId)).map(
-              (sub) => (
-                <div key={sub.id} className="pyq-pending-item">
-                  <div className="pyq-meta-row">
-                    <span className="code-badge">{sub.code}</span>
-                    <span className="vbadge">Sem {sub.semester}</span>
-                    <span className="vbadge">Official PYQ</span>
-                  </div>
-                  <div className="pyq-item-title">{sub.title}</div>
-                  <div className="pyq-pending-foot">
-                    <span>2022–2026 Scans: Verification Queue</span>
-                    <button
-                      type="button"
-                      className="text-link-btn"
-                      onClick={() => {
-                        setPaperTab('model-paper');
-                        setSemester(sub.semester);
-                        setSubjectId(sub.id);
-                        setYear('ALL');
-                        setSearch('');
-                      }}
-                    >
-                      View Model Paper →
-                    </button>
-                  </div>
-                </div>
-              )
-            )}
+          <div style={{ marginTop: '10px' }}>
+            <button
+              type="button"
+              className="download-syllabus-btn"
+              onClick={() => {
+                setPaperTab('model-paper');
+                setYear('ALL');
+              }}
+            >
+              Browse Solved Model Papers →
+            </button>
           </div>
         </div>
       ) : filteredEntries.length === 0 ? (

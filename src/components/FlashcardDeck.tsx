@@ -3,9 +3,9 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Layers,
   RefreshCw,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 import type { FlashcardItem } from '../data/sem1Flashcards';
 import {
@@ -249,7 +249,7 @@ export function FlashcardDeck({ subjectId, subjectTitle, cards }: FlashcardDeckP
             <div className="fc-prompt-text">{current.front}</div>
 
             <div className="fc-hint">
-              <Sparkles size={13} /> Tap to flip &amp; reveal answer
+              <Layers size={13} /> Tap to flip &amp; reveal answer
             </div>
           </div>
 
@@ -268,7 +268,7 @@ export function FlashcardDeck({ subjectId, subjectTitle, cards }: FlashcardDeckP
             <div className="fc-answer-text">{current.back}</div>
 
             <div className="fc-hint">
-              <Sparkles size={13} /> Tap to flip back · Mark “Know It” or “Revise Again” below
+              <RotateCcw size={13} /> Tap to flip back · Mark “Know It” or “Revise Again” below
             </div>
           </div>
         </button>

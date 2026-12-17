@@ -95,7 +95,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
       {
         title: 'Engineering & Discrete Mathematics Playlist',
         creator: 'Dr. Gajendra Purohit',
-        embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E'),
+        embedUrl: pl('PLxCzCOWd7aiGmXGb0t8YXtWl7qAe6hk25'),
         videoType: 'Lecture-Wise Playlist',
         coverage: 'Unit-Wise (All Units)',
         topicsCovered: 'Sets, Relations, Matrices, Rank, Eigenvalues, Cayley-Hamilton & Recurrence.',
@@ -146,7 +146,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
       {
         title: 'Computer Organization & Architecture (COA)',
         creator: 'Gate Smashers',
-        embedUrl: pl('PLUDPUBNI7KL8vW9Zl_0_2-mG7R5yXW5G9'),
+        embedUrl: pl('PLxCzCOWd7aiHMonh3G6QNKq53C6oNXGrX'),
         videoType: 'Lecture-Wise Playlist',
         coverage: 'Whole Syllabus (Unit 1–4)',
         topicsCovered: 'Digital Logic, Booth Multiplication, Addressing Modes, Cache Mapping & DMA.',
@@ -384,7 +384,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
       {
         title: 'Numerical Methods & Optimization',
         creator: 'Dr. Gajendra Purohit',
-        embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E'),
+        embedUrl: pl('PLxCzCOWd7aiGmXGb0t8YXtWl7qAe6hk25'),
         videoType: 'Lecture-Wise Playlist',
         coverage: 'Unit-Wise (Unit 1–4)',
         topicsCovered: 'Proofs, Bisection, Newton-Raphson, Interpolation, Integration & LPP.',
@@ -487,7 +487,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
       {
         title: 'Java & OOP Complete Course',
         creator: 'Apna College',
-        embedUrl: pl('PLfqMhTWNBTe137I_EPQd34TsgV6IO55pt'),
+        embedUrl: pl('PLu0W_9lII9agS67Uits0UnJyrYiXhDS6q'),
         videoType: 'Lecture-Wise Playlist',
         coverage: 'Whole Syllabus (Unit 1–4)',
         topicsCovered: 'JVM, Classes, Inheritance, Interfaces, Packages, Exceptions & Multithreading.',
@@ -563,7 +563,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
       {
         title: 'Probability & Statistics Complete Playlist',
         creator: 'Dr. Gajendra Purohit',
-        embedUrl: pl('PLm_WYriNMWh5iGzUSqZqE9yQn2mR6jH9E'),
+        embedUrl: pl('PLxCzCOWd7aiGmXGb0t8YXtWl7qAe6hk25'),
         videoType: 'Lecture-Wise Playlist',
         coverage: 'Whole Syllabus (Unit 1–4)',
         topicsCovered: 'Mean/SD, Correlation, Regression, Bayes, Binomial/Poisson/Normal & Chi-Square.',
@@ -968,7 +968,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
       {
         title: 'Artificial Intelligence Complete Playlist',
         creator: 'Gate Smashers',
-        embedUrl: pl('PLUDPUBNI7KL7h78p_092U2Hlq43d7cW9d'),
+        embedUrl: pl('PLxCzCOWd7aiHGhOHV-nwb0HR5US5GFKFI'),
         videoType: 'Lecture-Wise Playlist',
         coverage: 'Whole Syllabus (Unit 1–4)',
         topicsCovered: 'Uninformed/Informed Search, A*, Minimax, Alpha-Beta, FOPL & Expert Systems.',

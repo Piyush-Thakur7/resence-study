@@ -3,12 +3,12 @@ import {
   BookOpen,
   Briefcase,
   Calculator,
+  CircuitBoard,
   Code2,
   Cpu,
   Database,
   Globe,
   Leaf,
-  Sparkles,
 } from 'lucide-react';
 import type { SubjectItem } from '../data/syllabus';
 
@@ -24,7 +24,7 @@ export function getSubjectVisual(subject: Pick<SubjectItem, 'code' | 'title'>): 
   const text = `${subject.code} ${subject.title}`.toLowerCase();
 
   if (/\b(ai|ml|machine learning|deep learning|neural|nlp|vision|generative|llm|robotics|intelligence)\b/.test(text)) {
-    return { accent: 'blush', icon: Sparkles, categoryLabel: 'AI & ML' };
+    return { accent: 'blush', icon: CircuitBoard, categoryLabel: 'AI & ML' };
   }
   if (/\b(math|mathematical|stat|statistics|numeric|discrete|optimization|linear|quantitative|operations research)\b/.test(text)) {
     return { accent: 'lavender', icon: Calculator, categoryLabel: 'Quant & Math' };

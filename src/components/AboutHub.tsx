@@ -1,6 +1,10 @@
-import { ArrowLeft, Award, BookOpen, Compass, Layers, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Award, BookOpen, CheckSquare, Compass, ExternalLink, FileText, GraduationCap, Users } from 'lucide-react';
+
+export type AboutSubTab = 'overview' | 'nep' | 'exam-pattern';
 
 interface AboutHubProps {
+  initialTab?: AboutSubTab;
   onBack: () => void;
 }
 
@@ -8,34 +12,30 @@ const NEP_MILESTONES = [
   {
     year: 'Year 1 · Semesters I & II',
     award: 'UG Certificate in Computing / Management',
-    accent: 'accent-sky',
     credits: '39–40 Credits',
     detail:
-      'Builds mathematical foundations, computer architecture, core problem-solving in C, data structures, communication skills, and multidisciplinary foundations.',
+      'Mathematical foundations, computer architecture, C problem-solving, data structures, management principles, accounting, and AEC/VAC foundations.',
   },
   {
     year: 'Year 2 · Semesters III & IV',
     award: 'UG Diploma',
-    accent: 'accent-mint',
     credits: '40 Credits',
     detail:
-      'Introduces OOP, DBMS, Software Engineering, Operating Systems, Computer Networks, Python, and specialization electives (AI/ML, Data Science, Full Stack).',
+      'OOP, DBMS, Software Engineering, Operating Systems, Networks, Python, Management Accounting, HRM, and stream specialization foundations.',
   },
   {
     year: 'Year 3 · Semesters V & VI',
     award: 'Bachelor Degree (BCA / BBA)',
-    accent: 'accent-lavender',
     credits: '40 Credits',
     detail:
-      'Deepens core engineering, Cloud, Machine Learning, Big Data, Web & Mobile systems, Finance/Marketing analytics, plus minor project work.',
+      'Generative AI, Machine Learning, Big Data, Cloud, Strategic Management, Taxation, Corporate Governance, Summer Internship, and Major Project.',
   },
   {
     year: 'Year 4 · Semesters VII & VIII',
     award: 'Honours / Honours with Research',
-    accent: 'accent-butter',
     credits: '40 Credits',
     detail:
-      'Advanced Generative AI, Deep Learning, MLOps, Capstone Engineering, or supervised Dissertation track under the 4-year CCSU NEP 2020 framework.',
+      'Explainable AI, Evolutionary Computation, Cloud Data Lakes, Data Privacy, Advanced Quantitative Research, and 8–20 Credit Dissertation.',
   },
 ];
 
@@ -43,66 +43,196 @@ const CONTRIBUTORS = [
   {
     name: 'Piyush Singh',
     role: 'Founder & Lead Developer',
-    accent: 'accent-sky',
     summary:
-      'Architected Resence Study, PWA offline PDF reader, syllabus-verified study engine, and automated notes & model paper pipelines for CCSU NEP BCA and BBA students.',
+      'Architected Resence Study, responsive reading engine, deferred aptitude/mock testing system, and syllabus-aligned study notes across BCA & BBA.',
   },
   {
     name: 'Tanya Agrawal',
     role: 'Research, Academic Audit & UI/UX Advisor',
-    accent: 'accent-blush',
     summary:
-      'Led official CCSU syllabus alignment audits, competitive UI/UX research reports, flashcard/mock test quality review, and academic resource curation.',
+      'Conducted official CCSU syllabus audits, academic quality reviews, mock bank verification, and student-centric UI/UX research.',
   },
 ];
 
-export function AboutHub({ onBack }: AboutHubProps) {
+export function AboutHub({ initialTab = 'overview', onBack }: AboutHubProps) {
+  const [subTab, setSubTab] = useState<AboutSubTab>(initialTab);
+
+  useEffect(() => {
+    setSubTab(initialTab);
+  }, [initialTab]);
+
   return (
     <section className="workspace app-fade">
       <div className="workspace-topbar">
         <div>
           <button type="button" className="back-btn" onClick={onBack}>
-            <ArrowLeft size={14} /> Back to Dashboard
+            <ArrowLeft size={14} /> Back to Subjects
           </button>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="code-badge">RESENCE STUDY</span>
             <span className="type-badge">CCSU NEP 2020 Portal</span>
           </div>
-          <h2 className="workspace-title">About Resence Study &amp; NEP Roadmap</h2>
+          <h2 className="workspace-title">About Resence Study &amp; CCSU NEP Guide</h2>
           <p className="workspace-meta">
-            Built for Chaudhary Charan Singh University (CCSU) BCA &amp; BBA students — structured notes, model papers, flashcards, and PYQs in one place.
+            Official degree structure, CCSU End-Semester examination pattern, and contributors.
           </p>
         </div>
       </div>
 
-      <div className="about-grid">
-        <div className="panel-card about-mission-card">
-          <div className="card-head-inline">
-            <Compass size={18} />
-            <h3>Why Resence Study Exists</h3>
+      <div className="tabs-bar" role="tablist" aria-label="About sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'overview'}
+          className={`tab-btn ${subTab === 'overview' ? 'active' : ''}`}
+          onClick={() => setSubTab('overview')}
+        >
+          <Users size={15} /> Overview &amp; Team
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'exam-pattern'}
+          className={`tab-btn ${subTab === 'exam-pattern' ? 'active' : ''}`}
+          onClick={() => setSubTab('exam-pattern')}
+        >
+          <FileText size={15} /> CCSU End-Sem Exam Pattern
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'nep'}
+          className={`tab-btn ${subTab === 'nep' ? 'active' : ''}`}
+          onClick={() => setSubTab('nep')}
+        >
+          <GraduationCap size={15} /> 4-Year NEP Roadmap
+        </button>
+      </div>
+
+      {subTab === 'overview' && (
+        <div className="about-grid">
+          <div className="panel-card about-mission-card">
+            <div className="card-head-inline">
+              <Compass size={18} />
+              <h3>Why Resence Study</h3>
+            </div>
+            <p>
+              Students lose valuable prep time searching scattered drives for unit-wise notes, exam papers, and syllabus-matched lectures. Resence Study organizes every CCSU BCA and BBA semester (I–VIII) in one clean portal.
+            </p>
+            <div className="about-pillars">
+              <span><BookOpen size={14} /> Unit-Wise Notes</span>
+              <span><FileText size={14} /> Solved Model Papers</span>
+              <span><CheckSquare size={14} /> Randomized Aptitude &amp; MCQ Tests</span>
+            </div>
           </div>
-          <p>
-            Students waste hours hunting across fragmented WhatsApp groups and broken drives for unit-wise notes, official NEP syllabi, and exam papers. Resence Study organizes every BCA and BBA semester (I–VIII) cleanly around CCSU’s official credit structure.
-          </p>
-          <div className="about-pillars">
-            <span><BookOpen size={14} /> Syllabus-Verified Unit Notes</span>
-            <span><Layers size={14} /> 3D Flip Flashcards</span>
-            <span><Award size={14} /> CCSU 75-Mark Solved Model Papers</span>
+
+          <div className="panel-card">
+            <div className="card-head-inline">
+              <Users size={18} />
+              <h3>Contributors &amp; Credits</h3>
+            </div>
+            <div className="contributors-grid" style={{ marginTop: '12px' }}>
+              {CONTRIBUTORS.map((c) => (
+                <div key={c.name} className="contributor-card">
+                  <div className="contributor-avatar">
+                    {c.name.split(' ').map((n) => n[0]).join('')}
+                  </div>
+                  <div>
+                    <h4>{c.name}</h4>
+                    <div className="contributor-role">{c.role}</div>
+                    <p>{c.summary}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
+      )}
 
-        {/* CCSU NEP 2020 4-Year Program Structure */}
+      {subTab === 'exam-pattern' && (
+        <div className="about-grid">
+          <div className="panel-card">
+            <div className="card-head-inline">
+              <FileText size={18} />
+              <h3>Standard Theory Paper Pattern (75 External + 25 Internal = 100 Marks)</h3>
+            </div>
+            <p className="section-sub-copy">
+              3 Hours Duration · Maximum Marks: 75 (End-Semester University Examination)
+            </p>
+            <div className="units-list">
+              <div className="unit-box">
+                <h4>Section A — Very Short Answer Questions (5 × 3 = 15 Marks)</h4>
+                <p>All 5 questions are compulsory. Keep answers crisp (4–6 lines, exact definitions, formulas, or mini diagrams).</p>
+              </div>
+              <div className="unit-box">
+                <h4>Section B — Short Answer Questions (2 out of 3 × 7.5 = 15 Marks)</h4>
+                <p>Attempt any 2 out of 3 questions. Include worked examples, comparison tables, code/syntax, or step derivations.</p>
+              </div>
+              <div className="unit-box">
+                <h4>Section C — Detailed Answer Questions (3 out of 5 × 15 = 45 Marks)</h4>
+                <p>Attempt any 3 out of 5 questions. Use structured subheadings, clean diagrams, numerical verification, and real examples.</p>
+              </div>
+              <div className="unit-box">
+                <h4>Internal Assessment (25 Marks)</h4>
+                <p>Evaluated at college level through Sessional Class Tests, Assignments, Presentations, and Regular Attendance.</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="panel-card">
+            <div className="card-head-inline">
+              <CheckSquare size={18} />
+              <h3>Objective / OMR, Practicals &amp; Official CCSU Portals</h3>
+            </div>
+            <div className="units-list" style={{ marginTop: '10px' }}>
+              <div className="unit-box">
+                <h4>Value-Added / Qualifying Objective Courses (e.g., EVS / Indian Constitution)</h4>
+                <p>100-question / OMR MCQ evaluation pattern across all 4 syllabus units. Use the Objective Test tab inside those subjects for 40-question mixed &amp; unit-wise timed drills.</p>
+              </div>
+              <div className="unit-box">
+                <h4>Practicals, Minor Projects, Internships &amp; Dissertations (100 Marks)</h4>
+                <p>Lab records/code execution, 8-week (120-hour) summer internship report with company certificate, and external viva-voce.</p>
+              </div>
+              <div className="unit-box">
+                <h4>Official CCSU News, Date Sheets &amp; Circulars</h4>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
+                  <a
+                    href="https://www.ccsuniversity.ac.in/ccsu/notices.php"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="pill-btn"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    CCSU Official Notices <ExternalLink size={12} />
+                  </a>
+                  <a
+                    href="https://ccsuweb.in/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="pill-btn"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    CCSU Exam Portal <ExternalLink size={12} />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'nep' && (
         <div className="panel-card">
           <div className="card-head-inline">
             <Award size={18} />
             <h3>CCSU NEP 2020 — 4-Year Degree &amp; Exit Structure</h3>
           </div>
           <p className="section-sub-copy">
-            Under CCSU’s National Education Policy (NEP) 2020 framework, each completed academic year unlocks a recognized milestone:
+            Under CCSU’s 4-Year National Education Policy (NEP) framework, each completed academic year awards a recognized qualification:
           </p>
           <div className="nep-cards-grid">
             {NEP_MILESTONES.map((m) => (
-              <div key={m.year} className={`nep-milestone-card ${m.accent}`}>
+              <div key={m.year} className="nep-milestone-card">
                 <div className="nep-top">
                   <span className="nep-year">{m.year}</span>
                   <span className="nep-credits">{m.credits}</span>
@@ -113,32 +243,7 @@ export function AboutHub({ onBack }: AboutHubProps) {
             ))}
           </div>
         </div>
-
-        {/* Contributors Section */}
-        <div className="panel-card">
-          <div className="card-head-inline">
-            <Users size={18} />
-            <h3>Contributors &amp; Credits</h3>
-          </div>
-          <div className="contributors-grid">
-            {CONTRIBUTORS.map((c) => (
-              <div key={c.name} className={`contributor-card ${c.accent}`}>
-                <div className="contributor-avatar" aria-hidden="true">
-                  {c.name
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')}
-                </div>
-                <div>
-                  <h4>{c.name}</h4>
-                  <div className="contributor-role">{c.role}</div>
-                  <p>{c.summary}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      )}
     </section>
   );
 }

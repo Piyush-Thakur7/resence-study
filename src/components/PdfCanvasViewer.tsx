@@ -26,12 +26,14 @@ interface PdfCanvasViewerProps {
   docs: ViewOnlyDoc[];
   allowDownload?: boolean;
   downloadFileName?: string;
+  onPageProgress?: (pageNum: number, numPages: number) => void;
 }
 
 export function PdfCanvasViewer({
   docs,
   allowDownload = false,
   downloadFileName,
+  onPageProgress,
 }: PdfCanvasViewerProps) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [numPages, setNumPages] = useState(0);
@@ -129,16 +131,22 @@ export function PdfCanvasViewer({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       renderTask = page.render({ canvasContext: ctx, viewport, canvas });
-      renderTask.promise.catch(() => {
-        // Ignore cancelled renders when paging quickly
-      });
+      renderTask.promise
+        .then(() => {
+          if (!cancelled && onPageProgress) {
+            onPageProgress(pageNum, numPages);
+          }
+        })
+        .catch(() => {
+          // Ignore cancelled renders when paging quickly
+        });
     });
 
     return () => {
       cancelled = true;
       if (renderTask) renderTask.cancel();
     };
-  }, [numPages, pageNum, zoom, activeDoc, isFullscreen, containerWidth]);
+  }, [numPages, pageNum, zoom, activeDoc, isFullscreen, containerWidth, onPageProgress]);
 
   if (!activeDoc) return null;
 

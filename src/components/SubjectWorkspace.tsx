@@ -17,8 +17,14 @@ import type { SubjectItem } from '../data/syllabus';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
 import { FlashcardDeck } from './FlashcardDeck';
 import { MockTestPanel } from './MockTestPanel';
-import { SEM1_FLASHCARDS } from '../data/sem1Flashcards';
-import { getExamFormat, getExamFormatBadge, getObjectiveMockBank } from '../lib/examFormat';
+import { getSubjectFlashcards } from '../data/allFlashcards';
+import { getSubjectVideos } from '../data/subjectVideos';
+import { getExamFormat, getObjectiveMockBank } from '../lib/examFormat';
+import {
+  addStudySeconds,
+  recordPdfProgress,
+  recordVideoWatch,
+} from '../lib/studyProgress';
 import type { LucideIcon } from 'lucide-react';
 
 export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'flashcards' | 'mock' | 'mcq';
@@ -29,6 +35,7 @@ interface SubjectWorkspaceProps {
   activeTab: TabKey;
   onTabChange: (tab: TabKey) => void;
   onBack: () => void;
+  onOpenExamPattern?: () => void;
 }
 
 export function SubjectWorkspace({
@@ -37,6 +44,7 @@ export function SubjectWorkspace({
   activeTab,
   onTabChange,
   onBack,
+  onOpenExamPattern,
 }: SubjectWorkspaceProps) {
   const [selectedVideoIdx, setSelectedVideoIdx] = useState<number | null>(null);
   const [videoFullscreen, setVideoFullscreen] = useState(false);
@@ -61,10 +69,22 @@ export function SubjectWorkspace({
     return () => window.removeEventListener('keydown', onKey);
   }, [videoFullscreen, syllabusModalOpen]);
 
-  const flashcards = SEM1_FLASHCARDS[subject.id];
+  // Active visibility-aware study timer: counts real study time in 15s ticks
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        addStudySeconds(subject.id, 15);
+      }
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [subject.id]);
+
+  const flashcards = getSubjectFlashcards(subject);
+  const videos = getSubjectVideos(subject);
   const examFormat = getExamFormat(subject);
   const isObjective = examFormat === 'objective-mcq';
-  // Theory (75M descriptive) subjects do not show tiny MCQ mocks; objective/OMR subjects are MCQ-first.
+  const isPracticalOnly = examFormat === 'practical-project';
+  // Theory (75M descriptive) subjects keep deep Notes + Model Papers primary; objective/OMR subjects are MCQ-first.
   const mockQuestions = isObjective ? getObjectiveMockBank(subject.id) ?? [] : [];
   const hasFlashcards = Boolean(flashcards && flashcards.length > 0);
   const hasMock = mockQuestions.length > 0;
@@ -94,7 +114,7 @@ export function SubjectWorkspace({
   const visibleTabs = tabDefs.filter((t) => t.show);
 
   const activeVideo =
-    selectedVideoIdx !== null ? subject.videos[selectedVideoIdx] ?? null : null;
+    selectedVideoIdx !== null ? videos[selectedVideoIdx] ?? null : null;
 
   const ytWholeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
     `${subject.title} one shot full syllabus ${subject.youtubeSearchQuery}`
@@ -116,9 +136,6 @@ export function SubjectWorkspace({
               <span className="code-badge">{subject.practicalCode}</span>
             )}
             <span className="type-badge">{subject.courseType}</span>
-            <span className={`format-badge ${isObjective ? 'objective' : 'theory'}`}>
-              {getExamFormatBadge(examFormat)}
-            </span>
           </div>
 
           <h2 className="workspace-title">{subject.title}</h2>
@@ -223,7 +240,7 @@ export function SubjectWorkspace({
           </div>
 
           <div className="video-cards-grid">
-            {subject.videos.map((v, idx) => (
+            {videos.map((v, idx) => (
               <div key={`${v.embedUrl}-${idx}`} className="video-card">
                 <div style={{ flex: '1 1 320px' }}>
                   <div className="video-badges">
@@ -246,7 +263,10 @@ export function SubjectWorkspace({
                   type="button"
                   className="download-syllabus-btn"
                   style={{ padding: '8px 14px', fontSize: '0.82rem' }}
-                  onClick={() => setSelectedVideoIdx(idx)}
+                  onClick={() => {
+                    setSelectedVideoIdx(idx);
+                    recordVideoWatch(subject.id);
+                  }}
                 >
                   <PlayCircle size={15} />
                   {selectedVideoIdx === idx ? 'Playing Above' : 'Watch Inside Portal'}
@@ -319,7 +339,13 @@ export function SubjectWorkspace({
               <h3 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>
                 In-Site End-Sem Notes Reader
               </h3>
-              <PdfCanvasViewer docs={subject.noteDocs} allowDownload={false} />
+              <PdfCanvasViewer
+                docs={subject.noteDocs}
+                allowDownload={false}
+                onPageProgress={(pageNum, numPages) =>
+                  recordPdfProgress(subject.id, 'notes', pageNum, numPages)
+                }
+              />
             </div>
           )}
 
@@ -346,7 +372,13 @@ export function SubjectWorkspace({
               <h3 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>
                 CCSU Model Papers & Question Bank (Read-Only Inside Portal)
               </h3>
-              <PdfCanvasViewer docs={subject.modelPaperDocs} allowDownload={false} />
+              <PdfCanvasViewer
+                docs={subject.modelPaperDocs}
+                allowDownload={false}
+                onPageProgress={(pageNum, numPages) =>
+                  recordPdfProgress(subject.id, 'papers', pageNum, numPages)
+                }
+              />
             </div>
           )}
 
@@ -381,39 +413,58 @@ export function SubjectWorkspace({
 
       {effectiveTab === 'guide' && (
         <div className="panel-card" style={{ display: 'grid', gap: '18px' }}>
-          <div>
-            <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem' }}>
-              {subject.id === 'bca-1006t'
-                ? 'CCSU NEP External Exam Pattern (100 Marks)'
-                : 'CCSU NEP End-Semester Paper Pattern (75 Marks)'}
-            </h3>
-            {subject.id === 'bca-1006t' ? (
-              <div className="units-list">
-                <div className="unit-box">
-                  <h4>External Theory / Objective Assessment (100 Marks)</h4>
-                  <p>As per CCSU BCA NEP syllabus, BCA 1006T is a 2-credit VAC-I course evaluated for 100 External marks. Use the Mock Test tab to drill all 4 units.</p>
-                </div>
-              </div>
-            ) : (
-              <div className="units-list">
-                <div className="unit-box">
-                  <h4>Section A — Very Short Answer (5 × 3 = 15 Marks)</h4>
-                  <p>All 5 questions compulsory. Write crisp definitions, formulas, or 4–6 lines with a small diagram.</p>
-                </div>
-                <div className="unit-box">
-                  <h4>Section B — Short Answer (2 out of 3 × 7.5 = 15 Marks)</h4>
-                  <p>Attempt any 2 out of 3 questions. Include examples, tables, or step-by-step derivations.</p>
-                </div>
-                <div className="unit-box">
-                  <h4>Section C — Detailed / Long Answer (3 out of 5 × 15 = 45 Marks)</h4>
-                  <p>Attempt any 3 out of 5 questions. Full diagrams, algorithms, numericals, and structured subheadings.</p>
-                </div>
-              </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+            <div>
+              <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem' }}>
+                {subject.code} Personalized Exam Blueprint
+              </h3>
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
+                Tailored to {subject.title} · {subject.credits} Credits ({subject.courseType})
+              </p>
+            </div>
+            {onOpenExamPattern && (
+              <button type="button" className="pill-btn" onClick={onOpenExamPattern}>
+                Full CCSU Exam Pattern →
+              </button>
             )}
           </div>
 
+          <div className="units-list">
+            <div className="unit-box">
+              <h4>Assessment Structure</h4>
+              <p>
+                {isObjective
+                  ? `Objective OMR MCQ evaluation (${subject.theoryMarks ?? '100 Marks'}). Focus on rapid conceptual recall, definitions, and statutory dates across all units.`
+                  : isPracticalOnly
+                  ? `Practical / Viva / Project evaluation (${subject.practicalMarks ?? subject.theoryMarks ?? '100 Marks'}). Focus on clean lab record, working execution, and viva defence.`
+                  : `Descriptive Theory paper (${subject.theoryMarks ?? '75 Ext + 25 Int'})${
+                      subject.practicalMarks ? ` paired with Practical (${subject.practicalMarks})` : ''
+                    }. Standard CCSU Sections A, B, and C apply.`}
+              </p>
+            </div>
+            {subject.unitNotes.map((u, idx) => (
+              <div key={u.unit} className="unit-box">
+                <h4>
+                  {u.unit} · {idx < 2 ? 'Core High-Yield Block' : 'Application & Scoring Block'}
+                </h4>
+                <p>{u.topics}</p>
+              </div>
+            ))}
+          </div>
+
           <div>
-            <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem' }}>Exam Strategy</h3>
+            <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem' }}>
+              Most Expected Questions for {subject.code}
+            </h3>
+            <ol style={{ margin: 0, paddingLeft: '20px', display: 'grid', gap: '6px', fontSize: '0.9rem' }}>
+              {subject.expectedQuestions.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ol>
+          </div>
+
+          <div>
+            <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem' }}>Scoring Strategy</h3>
             <ul style={{ margin: 0, paddingLeft: '20px', display: 'grid', gap: '6px', fontSize: '0.9rem', color: 'var(--ink-muted)' }}>
               {subject.examTips.map((tip) => (
                 <li key={tip}>{tip}</li>

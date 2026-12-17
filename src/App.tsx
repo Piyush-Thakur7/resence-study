@@ -33,13 +33,15 @@ import {
   BBA_SPECIALIZATION_LABELS,
   BBA_SUBJECTS,
 } from './data/bbaSyllabus';
-import { SEM1_FLASHCARDS } from './data/sem1Flashcards';
+import { getSubjectFlashcards } from './data/allFlashcards';
+import { getSubjectVideos } from './data/subjectVideos';
 import { SubjectWorkspace, type TabKey } from './components/SubjectWorkspace';
 import { AptitudeHub } from './components/AptitudeHub';
 import { PyqHub } from './components/PyqHub';
-import { AboutHub } from './components/AboutHub';
+import { AboutHub, type AboutSubTab } from './components/AboutHub';
+import { FlashcardsHub } from './components/FlashcardsHub';
 import { SidebarProgressCard, UpdatesPopover } from './components/DashboardWidgets';
-import { getExamFormat, getExamFormatBadge, getObjectiveMockBank, type ExamFormat } from './lib/examFormat';
+import { getExamFormat, getObjectiveMockBank, type ExamFormat } from './lib/examFormat';
 import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
 import { ResenceLogo } from './components/ResenceLogo';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
@@ -58,7 +60,7 @@ import {
   type UserProfile,
 } from './lib/firebase';
 
-export type AppView = 'home' | 'aptitude' | 'pyqs' | 'about';
+export type AppView = 'home' | 'aptitude' | 'pyqs' | 'flashcards' | 'about';
 
 interface RouteState {
   degree: DegreeKey;
@@ -127,7 +129,7 @@ function parseRouteFromLocation(): RouteState {
 
   const rawView = params.get('view');
   let view: AppView = 'home';
-  if (rawView === 'aptitude' || rawView === 'pyqs' || rawView === 'about') {
+  if (rawView === 'aptitude' || rawView === 'pyqs' || rawView === 'flashcards' || rawView === 'about') {
     view = rawView;
   }
 
@@ -165,11 +167,19 @@ export function App() {
   const [selectedSpec, setSelectedSpec] = useState<SpecializationKey>(initial.spec);
   const [honoursTrack, setHonoursTrack] = useState<HonoursTrackKey>(initial.track);
   const [activeView, setActiveView] = useState<AppView>(initial.view);
+  const [aboutTab, setAboutTab] = useState<AboutSubTab>('overview');
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initial.subjectId);
   const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
   const [progressTick, setProgressTick] = useState(0);
+
+  // Sync live study telemetry updates from Workspace / Flashcards / Mocks / PdfCanvasViewer
+  useEffect(() => {
+    const onTelemetry = () => setProgressTick((t) => t + 1);
+    window.addEventListener('resence-progress-updated', onTelemetry);
+    return () => window.removeEventListener('resence-progress-updated', onTelemetry);
+  }, []);
 
   // Sync theme to DOM
   useEffect(() => {
@@ -361,16 +371,11 @@ export function App() {
     return getRecentSubjects();
   }, [progressTick]);
 
-  const openFirstFlashcards = useCallback(() => {
+  const openExamPatternGuide = useCallback(() => {
+    setAboutTab('exam-pattern');
     setQuery('');
     setSearchOpen(false);
-    navigate({
-      degree: 'bca',
-      sem: 1,
-      subjectId: 'bca-1001t',
-      tab: 'flashcards',
-      view: 'home',
-    });
+    navigate({ view: 'about', subjectId: null });
   }, [navigate]);
 
   if (!authReady || profileLoading) {
@@ -469,7 +474,9 @@ export function App() {
   };
 
   const isHome = activeView === 'home' && !selectedSubject;
-  const flashcardsActive = Boolean(selectedSubject) && activeTab === 'flashcards';
+  const flashcardsActive =
+    (activeView === 'flashcards' && !selectedSubject) ||
+    (Boolean(selectedSubject) && activeTab === 'flashcards');
 
   const formatCounts = {
     all: semesterSubjects.length,
@@ -485,10 +492,10 @@ export function App() {
 
   const navItems: { key: string; label: string; icon: typeof LayoutGrid; active: boolean; onClick: () => void; badge?: string }[] = [
     { key: 'home', label: 'My Subjects', icon: LayoutGrid, active: isHome && !query.trim(), onClick: goHome },
-    { key: 'pyqs', label: 'PYQ Archive', icon: FileArchive, active: activeView === 'pyqs' && !selectedSubject, onClick: () => goView('pyqs') },
-    { key: 'aptitude', label: 'Aptitude', icon: Brain, active: activeView === 'aptitude' && !selectedSubject, onClick: () => goView('aptitude'), badge: '45Q' },
-    { key: 'flashcards', label: '3D Flashcards', icon: Layers, active: flashcardsActive, onClick: openFirstFlashcards },
-    { key: 'about', label: 'NEP & About', icon: Info, active: activeView === 'about' && !selectedSubject, onClick: () => goView('about') },
+    { key: 'pyqs', label: 'Model Papers', icon: FileArchive, active: activeView === 'pyqs' && !selectedSubject, onClick: () => goView('pyqs') },
+    { key: 'aptitude', label: 'Aptitude', icon: Brain, active: activeView === 'aptitude' && !selectedSubject, onClick: () => goView('aptitude'), badge: '120Q' },
+    { key: 'flashcards', label: '3D Flashcards', icon: Layers, active: flashcardsActive, onClick: () => goView('flashcards') },
+    { key: 'about', label: 'NEP & About', icon: Info, active: activeView === 'about' && !selectedSubject, onClick: () => { setAboutTab('overview'); goView('about'); } },
   ];
 
   const degreeSwitch = (
@@ -702,7 +709,11 @@ export function App() {
             >
               {searchOpen ? <X size={15} /> : <Search size={15} />}
             </button>
-            <UpdatesPopover onOpenPyqs={() => goView('pyqs')} onOpenAbout={() => goView('about')} />
+            <UpdatesPopover
+              degree={degree}
+              onOpenPapers={() => goView('pyqs')}
+              onOpenExamPattern={openExamPatternGuide}
+            />
             <span className="mobile-only">{themeButton}</span>
             <span className="mobile-only">{profileChip}</span>
           </div>
@@ -730,8 +741,20 @@ export function App() {
             <AptitudeHub onBack={goHome} />
           ) : activeView === 'pyqs' && !selectedSubject ? (
             <PyqHub initialDegree={degree} initialSemester={selectedSem} onBack={goHome} />
+          ) : activeView === 'flashcards' && !selectedSubject ? (
+            <FlashcardsHub
+              defaultDegree={degree}
+              defaultSemester={selectedSem}
+              onBack={goHome}
+              onOpenSubject={(sid) => {
+                const sub =
+                  BCA_SUBJECTS.find((x) => x.id === sid) ??
+                  BBA_SUBJECTS.find((x) => x.id === sid);
+                if (sub) openSubject(sub);
+              }}
+            />
           ) : activeView === 'about' && !selectedSubject ? (
-            <AboutHub onBack={goHome} />
+            <AboutHub initialTab={aboutTab} onBack={goHome} />
           ) : selectedSubject ? (
             <SubjectWorkspace
               subject={selectedSubject}
@@ -741,6 +764,7 @@ export function App() {
               }
               activeTab={activeTab}
               onTabChange={(tab) => navigate({ tab })}
+              onOpenExamPattern={openExamPatternGuide}
               onBack={() =>
                 navigate({
                   degree: profile ? profile.degree : degree,
@@ -800,7 +824,7 @@ export function App() {
                   {(
                     [
                       { key: 'all', label: 'All' },
-                      { key: 'theory-75', label: 'Theory · 75M' },
+                      { key: 'theory-75', label: 'Theory' },
                       { key: 'objective-mcq', label: 'Objective MCQ' },
                     ] as { key: FormatFilter; label: string }[]
                   )
@@ -899,9 +923,9 @@ export function App() {
           <span>Resence Study — Notes, Model Papers &amp; Exam Guide</span>
           <div className="footer-links">
             <button type="button" className="text-link-btn" onClick={() => goView('pyqs')}>
-              PYQ Archive
+              Model Papers
             </button>
-            <button type="button" className="text-link-btn" onClick={() => goView('about')}>
+            <button type="button" className="text-link-btn" onClick={() => { setAboutTab('overview'); goView('about'); }}>
               About &amp; NEP Guide
             </button>
             <span>© 2026 Resence</span>
@@ -929,7 +953,7 @@ export function App() {
                     {item.key === 'home'
                       ? 'Subjects'
                       : item.key === 'pyqs'
-                      ? 'PYQs'
+                      ? 'Papers'
                       : item.key === 'about'
                       ? 'About'
                       : item.label}
@@ -961,13 +985,18 @@ function SubjectCard({
   const mcqCount = isObjective ? getObjectiveMockBank(subject.id)?.length ?? 0 : 0;
   const hasNotesPdf = (subject.noteDocs?.length ?? 0) > 0;
   const paperCount = subject.modelPaperDocs?.length ?? 0;
-  const hasVideo = subject.videos.length > 0;
-  const hasFlashcards = Boolean(SEM1_FLASHCARDS[subject.id]?.length);
+  const hasVideo = getSubjectVideos(subject).length > 0;
+  const hasFlashcards = getSubjectFlashcards(subject).length > 0;
+  const formatLabel = isObjective
+    ? 'Objective MCQ'
+    : format === 'practical-project'
+    ? 'Practical / Viva'
+    : 'Theory';
 
   return (
     <button
       type="button"
-      className={`subject-card accent-${visual.accent} card-stagger`}
+      className="subject-card card-stagger"
       style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
       onClick={onOpen}
     >
@@ -979,15 +1008,13 @@ function SubjectCard({
             </span>
             <span className="code-badge">{subject.code}</span>
           </div>
-          <span className={`format-badge ${isObjective ? 'objective' : 'theory'}`}>
-            {getExamFormatBadge(format)}
-          </span>
+          <span className="type-badge">{subject.courseType}</span>
         </div>
 
         <h3 className="subject-title">{subject.title}</h3>
         <div className="subject-meta">
           {showSemTag ? `Sem ${subject.semester} · ` : ''}
-          {subject.courseType} · {subject.credits} Cr
+          {formatLabel} · {subject.credits} Cr
           {subject.practicalCode ? ` · Practical: ${subject.practicalCode}` : ''}
         </div>
       </div>
