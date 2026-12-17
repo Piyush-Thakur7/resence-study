@@ -12,16 +12,32 @@ interface MockTestPanelProps {
 export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPanelProps) {
   const units = useMemo(() => Array.from(new Set(questions.map((q) => q.unit))), [questions]);
   const [unitFilter, setUnitFilter] = useState<string>('ALL');
-  const [mode, setMode] = useState<'practice' | 'timed'>('practice');
+  const [mode, setMode] = useState<'practice' | 'timed' | 'timed40'>('practice');
+  const isTimed = mode !== 'practice';
+  const canRun40 = questions.length >= 40;
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
   const [attemptId, setAttemptId] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(() => questions.length * 60);
 
-  const visibleQuestions = useMemo(
-    () => (unitFilter === 'ALL' ? questions : questions.filter((q) => q.unit === unitFilter)),
-    [questions, unitFilter]
-  );
+  const visibleQuestions = useMemo(() => {
+    if (mode === 'timed40') {
+      // Balanced 40-question paper: round-robin across units, rotated per attempt
+      const byUnit = units.map((u) => questions.filter((q) => q.unit === u));
+      const picked: MockQuestion[] = [];
+      let round = 0;
+      while (picked.length < 40 && byUnit.some((list) => list.length > round)) {
+        for (const list of byUnit) {
+          if (list.length > round && picked.length < 40) {
+            picked.push(list[(round + attemptId) % list.length]);
+          }
+        }
+        round += 1;
+      }
+      return Array.from(new Map(picked.map((q) => [q.id, q])).values());
+    }
+    return unitFilter === 'ALL' ? questions : questions.filter((q) => q.unit === unitFilter);
+  }, [questions, unitFilter, mode, units, attemptId]);
 
   useEffect(() => {
     setUnitFilter('ALL');
@@ -36,7 +52,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
 
   // Wall-clock countdown in timed mock mode
   useEffect(() => {
-    if (mode !== 'timed' || submitted || visibleQuestions.length === 0) return;
+    if (!isTimed || submitted || visibleQuestions.length === 0) return;
     const deadline = Date.now() + visibleQuestions.length * 60 * 1000;
     const timer = window.setInterval(() => {
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -46,7 +62,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [mode, submitted, visibleQuestions.length, attemptId]);
+  }, [isTimed, submitted, visibleQuestions.length, attemptId]);
 
   const answeredCount = visibleQuestions.filter((q) => answers[q.id] !== undefined).length;
   const correctCount = visibleQuestions.filter((q) => answers[q.id] === q.correctIndex).length;
@@ -58,7 +74,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
       unitFilter === 'ALL' &&
       visibleQuestions.length > 0 &&
       answeredCount === visibleQuestions.length;
-    const timedDone = mode === 'timed' && submitted && visibleQuestions.length > 0;
+    const timedDone = isTimed && submitted && visibleQuestions.length > 0;
     if (allFullPracticeDone || timedDone) {
       const key = `${subjectId}-${unitFilter}-${mode}-${answeredCount}-${correctCount}`;
       if (recordedRef.current !== key) {
@@ -67,7 +83,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
         recordMockCompletion(subjectId, pct);
       }
     }
-  }, [answeredCount, correctCount, mode, subjectId, submitted, unitFilter, visibleQuestions.length]);
+  }, [answeredCount, correctCount, isTimed, mode, subjectId, submitted, unitFilter, visibleQuestions.length]);
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -103,17 +119,22 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
       >
         <div>
           <h3 style={{ margin: 0, fontSize: '1.05rem' }}>
-            {mode === 'timed' ? 'Timed Mock Test' : 'Topic / Unit Practice'} · {subjectTitle}
+            {mode === 'timed40'
+              ? '40-Q Timed Mock (40 min)'
+              : mode === 'timed'
+              ? 'Timed Mock Test'
+              : 'Topic / Unit Practice'}{' '}
+            · {subjectTitle}
           </h3>
           <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-            {mode === 'timed'
+            {isTimed
               ? 'Answer all questions before submitting to view your score and explanations.'
               : 'Instant answer check with syllabus-verified explanations.'}
           </p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          {mode === 'timed' && (
+          {isTimed && (
             <span
               style={{
                 display: 'inline-flex',
@@ -135,7 +156,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
               fontWeight: 600,
               padding: '6px 12px',
               borderRadius: '999px',
-              background: 'var(--surface-2, rgba(127,127,127,0.1))',
+              background: 'var(--surface-subtle)',
             }}
           >
             {mode === 'practice' || submitted
@@ -161,6 +182,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
             type="button"
             className={`pill-btn ${unitFilter === 'ALL' ? 'active' : ''}`}
             onClick={() => setUnitFilter('ALL')}
+            disabled={mode === 'timed40'}
           >
             Full Subject ({questions.length})
           </button>
@@ -170,6 +192,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
               type="button"
               className={`pill-btn ${unitFilter === u ? 'active' : ''}`}
               onClick={() => setUnitFilter(u)}
+              disabled={mode === 'timed40'}
             >
               {u}
             </button>
@@ -191,10 +214,19 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
           >
             Timed Mock
           </button>
+          {canRun40 && (
+            <button
+              type="button"
+              className={`pill-btn ${mode === 'timed40' ? 'active' : ''}`}
+              onClick={() => setMode('timed40')}
+            >
+              40-Q Timed Mock
+            </button>
+          )}
         </div>
       </div>
 
-      {mode === 'timed' && submitted && (
+      {isTimed && submitted && (
         <div
           className="unit-box"
           style={{
@@ -322,7 +354,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
         })}
       </div>
 
-      {mode === 'timed' && !submitted && visibleQuestions.length > 0 && (
+      {isTimed && !submitted && visibleQuestions.length > 0 && (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             type="button"

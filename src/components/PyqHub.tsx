@@ -102,30 +102,32 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
     <section className="workspace app-fade">
       <div className="workspace-topbar">
         <div>
-          <button type="button" className="back-btn" onClick={onBack}>
-            <ArrowLeft size={14} /> Back to Dashboard
-          </button>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
+            <button type="button" className="back-btn" style={{ marginBottom: 0 }} onClick={onBack}>
+              <ArrowLeft size={14} /> Back to Dashboard
+            </button>
 
-          {/* Suggested Breadcrumb: RESENCE → PYQs → Semester → Subject → Year → Question Paper */}
-          <nav className="pyq-breadcrumb" aria-label="PYQ Navigation Path">
-            <span>RESENCE</span>
-            <ChevronRight size={12} />
-            <strong>PYQs</strong>
-            <ChevronRight size={12} />
-            <span>{semester === 0 ? 'All Semesters' : `Sem ${selectedSemMeta?.roman ?? semester}`}</span>
-            {activeSubjectObj && (
-              <>
-                <ChevronRight size={12} />
-                <span>{activeSubjectObj.code}</span>
-              </>
-            )}
-            {year !== 'ALL' && (
-              <>
-                <ChevronRight size={12} />
-                <span>{year}</span>
-              </>
-            )}
-          </nav>
+            {/* Suggested Breadcrumb: RESENCE → PYQs → Semester → Subject → Year → Question Paper */}
+            <nav className="pyq-breadcrumb" aria-label="PYQ Navigation Path">
+              <span>RESENCE</span>
+              <ChevronRight size={12} />
+              <strong>PYQs</strong>
+              <ChevronRight size={12} />
+              <span>{semester === 0 ? 'All Semesters' : `Sem ${selectedSemMeta?.roman ?? semester}`}</span>
+              {activeSubjectObj && (
+                <>
+                  <ChevronRight size={12} />
+                  <span>{activeSubjectObj.code}</span>
+                </>
+              )}
+              {year !== 'ALL' && (
+                <>
+                  <ChevronRight size={12} />
+                  <span>{year}</span>
+                </>
+              )}
+            </nav>
+          </div>
 
           <h2 className="workspace-title">Previous Year &amp; Model Papers Archive</h2>
           <p className="workspace-meta">

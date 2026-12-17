@@ -18,7 +18,8 @@ import { PdfCanvasViewer } from './PdfCanvasViewer';
 import { FlashcardDeck } from './FlashcardDeck';
 import { MockTestPanel } from './MockTestPanel';
 import { SEM1_FLASHCARDS } from '../data/sem1Flashcards';
-import { SEM1_MOCKS } from '../data/sem1Mocks';
+import { getExamFormat, getExamFormatBadge, getObjectiveMockBank } from '../lib/examFormat';
+import type { LucideIcon } from 'lucide-react';
 
 export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'flashcards' | 'mock' | 'mcq';
 
@@ -61,14 +62,36 @@ export function SubjectWorkspace({
   }, [videoFullscreen, syllabusModalOpen]);
 
   const flashcards = SEM1_FLASHCARDS[subject.id];
-  const mockQuestions = SEM1_MOCKS[subject.id];
+  const examFormat = getExamFormat(subject);
+  const isObjective = examFormat === 'objective-mcq';
+  // Theory (75M descriptive) subjects do not show tiny MCQ mocks; objective/OMR subjects are MCQ-first.
+  const mockQuestions = isObjective ? getObjectiveMockBank(subject.id) ?? [] : [];
   const hasFlashcards = Boolean(flashcards && flashcards.length > 0);
-  const hasMock = Boolean(mockQuestions && mockQuestions.length > 0);
+  const hasMock = mockQuestions.length > 0;
+  const defaultTab: TabKey = isObjective && hasMock ? 'mock' : 'notes';
 
   let effectiveTab: TabKey = activeTab;
-  if (effectiveTab === 'mcq') effectiveTab = hasMock ? 'mock' : 'videos';
-  if (effectiveTab === 'flashcards' && !hasFlashcards) effectiveTab = 'videos';
-  if (effectiveTab === 'mock' && !hasMock) effectiveTab = 'videos';
+  if (effectiveTab === 'mcq') effectiveTab = hasMock ? 'mock' : defaultTab;
+  if (effectiveTab === 'flashcards' && !hasFlashcards) effectiveTab = defaultTab;
+  if (effectiveTab === 'mock' && !hasMock) effectiveTab = defaultTab;
+
+  const tabDefs: { key: TabKey; label: string; short: string; icon: LucideIcon; show: boolean }[] = isObjective
+    ? [
+        { key: 'mock', label: `${mockQuestions.length}Q MCQ & 40-Q Mock`, short: 'MCQ', icon: CheckSquare, show: hasMock },
+        { key: 'notes', label: 'Quick Fact Notes', short: 'Notes', icon: BookOpen, show: true },
+        { key: 'videos', label: 'Videos', short: 'Videos', icon: PlayCircle, show: true },
+        { key: 'papers', label: 'Model Papers', short: 'Papers', icon: FileText, show: true },
+        { key: 'guide', label: 'Exam Guide', short: 'Guide', icon: Compass, show: true },
+        { key: 'flashcards', label: 'Flashcards', short: 'Cards', icon: Layers, show: hasFlashcards },
+      ]
+    : [
+        { key: 'notes', label: 'End-Sem Notes', short: 'Notes', icon: BookOpen, show: true },
+        { key: 'papers', label: 'Model Papers', short: 'Papers', icon: FileText, show: true },
+        { key: 'videos', label: 'Videos', short: 'Videos', icon: PlayCircle, show: true },
+        { key: 'guide', label: 'Exam Guide', short: 'Guide', icon: Compass, show: true },
+        { key: 'flashcards', label: '3D Flashcards', short: 'Cards', icon: Layers, show: hasFlashcards },
+      ];
+  const visibleTabs = tabDefs.filter((t) => t.show);
 
   const activeVideo =
     selectedVideoIdx !== null ? subject.videos[selectedVideoIdx] ?? null : null;
@@ -93,6 +116,9 @@ export function SubjectWorkspace({
               <span className="code-badge">{subject.practicalCode}</span>
             )}
             <span className="type-badge">{subject.courseType}</span>
+            <span className={`format-badge ${isObjective ? 'objective' : 'theory'}`}>
+              {getExamFormatBadge(examFormat)}
+            </span>
           </div>
 
           <h2 className="workspace-title">{subject.title}</h2>
@@ -115,64 +141,21 @@ export function SubjectWorkspace({
       </div>
 
       <div className="tabs-bar" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={effectiveTab === 'videos'}
-          className={`tab-btn ${effectiveTab === 'videos' ? 'active' : ''}`}
-          onClick={() => onTabChange('videos')}
-        >
-          <PlayCircle size={16} /> Videos
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={effectiveTab === 'notes'}
-          className={`tab-btn ${effectiveTab === 'notes' ? 'active' : ''}`}
-          onClick={() => onTabChange('notes')}
-        >
-          <BookOpen size={16} /> End-Sem Notes
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={effectiveTab === 'papers'}
-          className={`tab-btn ${effectiveTab === 'papers' ? 'active' : ''}`}
-          onClick={() => onTabChange('papers')}
-        >
-          <FileText size={16} /> Model Papers
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={effectiveTab === 'guide'}
-          className={`tab-btn ${effectiveTab === 'guide' ? 'active' : ''}`}
-          onClick={() => onTabChange('guide')}
-        >
-          <Compass size={16} /> Exam Guide
-        </button>
-        {hasFlashcards && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={effectiveTab === 'flashcards'}
-            className={`tab-btn ${effectiveTab === 'flashcards' ? 'active' : ''}`}
-            onClick={() => onTabChange('flashcards')}
-          >
-            <Layers size={16} /> Flashcards
-          </button>
-        )}
-        {hasMock && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={effectiveTab === 'mock'}
-            className={`tab-btn ${effectiveTab === 'mock' ? 'active' : ''}`}
-            onClick={() => onTabChange('mock')}
-          >
-            <CheckSquare size={16} /> Mock Test
-          </button>
-        )}
+        {visibleTabs.map((t) => {
+          const TabIcon = t.icon;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === t.key}
+              className={`tab-btn ${effectiveTab === t.key ? 'active' : ''}`}
+              onClick={() => onTabChange(t.key)}
+            >
+              <TabIcon size={16} /> {t.label}
+            </button>
+          );
+        })}
       </div>
 
       {effectiveTab === 'videos' && (
@@ -388,7 +371,7 @@ export function SubjectWorkspace({
         />
       )}
 
-      {effectiveTab === 'mock' && mockQuestions && (
+      {effectiveTab === 'mock' && hasMock && (
         <MockTestPanel
           subjectId={subject.id}
           subjectTitle={subject.title}
@@ -442,58 +425,20 @@ export function SubjectWorkspace({
 
       {/* Mobile Sticky Bottom Tab Bar */}
       <nav className="mobile-bottom-nav" aria-label="Subject Sections">
-        <button
-          type="button"
-          className={`mobile-nav-item ${effectiveTab === 'videos' ? 'active' : ''}`}
-          onClick={() => onTabChange('videos')}
-        >
-          <PlayCircle size={18} />
-          <span>Videos</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${effectiveTab === 'notes' ? 'active' : ''}`}
-          onClick={() => onTabChange('notes')}
-        >
-          <BookOpen size={18} />
-          <span>Notes</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${effectiveTab === 'papers' ? 'active' : ''}`}
-          onClick={() => onTabChange('papers')}
-        >
-          <FileText size={18} />
-          <span>Papers</span>
-        </button>
-        <button
-          type="button"
-          className={`mobile-nav-item ${effectiveTab === 'guide' ? 'active' : ''}`}
-          onClick={() => onTabChange('guide')}
-        >
-          <Compass size={18} />
-          <span>Guide</span>
-        </button>
-        {hasFlashcards && (
-          <button
-            type="button"
-            className={`mobile-nav-item ${effectiveTab === 'flashcards' ? 'active' : ''}`}
-            onClick={() => onTabChange('flashcards')}
-          >
-            <Layers size={18} />
-            <span>Cards</span>
-          </button>
-        )}
-        {hasMock && (
-          <button
-            type="button"
-            className={`mobile-nav-item ${effectiveTab === 'mock' ? 'active' : ''}`}
-            onClick={() => onTabChange('mock')}
-          >
-            <CheckSquare size={18} />
-            <span>Mock</span>
-          </button>
-        )}
+        {visibleTabs.map((t) => {
+          const TabIcon = t.icon;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              className={`mobile-nav-item ${effectiveTab === t.key ? 'active' : ''}`}
+              onClick={() => onTabChange(t.key)}
+            >
+              <TabIcon size={18} />
+              <span>{t.short}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {/* View Syllabus First -> Download Inside Viewer Modal */}

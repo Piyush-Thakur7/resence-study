@@ -16,13 +16,13 @@ export function AptitudeHub({ onBack }: AptitudeHubProps) {
           </button>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="code-badge">APTITUDE &amp; REASONING</span>
-            <span className="type-badge">Phase 3 · Placement &amp; Entrance Prep</span>
+            <span className="type-badge">Placement &amp; Entrance Prep</span>
           </div>
           <h2 className="workspace-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Brain size={22} /> Aptitude &amp; Logical Reasoning
           </h2>
           <p className="workspace-meta">
-            Quantitative Aptitude · Logical Reasoning · Data &amp; CS Logic (Practice &amp; Timed Mock)
+            {APTITUDE_QUESTIONS.length} Verified Questions · Quantitative Aptitude · Logical Reasoning · Data &amp; CS Logic · Verbal Ability · Practice &amp; 40-Q Timed Mock
           </p>
         </div>
       </div>

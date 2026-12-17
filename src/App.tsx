@@ -10,6 +10,7 @@ import {
   FileText,
   Info,
   Layers,
+  LayoutGrid,
   LogOut,
   Moon,
   PlayCircle,
@@ -33,17 +34,12 @@ import {
   BBA_SUBJECTS,
 } from './data/bbaSyllabus';
 import { SEM1_FLASHCARDS } from './data/sem1Flashcards';
-import { SEM1_MOCKS } from './data/sem1Mocks';
 import { SubjectWorkspace, type TabKey } from './components/SubjectWorkspace';
 import { AptitudeHub } from './components/AptitudeHub';
 import { PyqHub } from './components/PyqHub';
 import { AboutHub } from './components/AboutHub';
-import {
-  QuickAccessStrip,
-  RecentAndAnnouncements,
-  WelcomeHero,
-  formatTrackLine,
-} from './components/DashboardWidgets';
+import { SidebarProgressCard, UpdatesPopover } from './components/DashboardWidgets';
+import { getExamFormat, getExamFormatBadge, getObjectiveMockBank, type ExamFormat } from './lib/examFormat';
 import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
 import { ResenceLogo } from './components/ResenceLogo';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
@@ -82,6 +78,14 @@ interface BeforeInstallPromptEvent extends Event {
 const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide', 'flashcards', 'mock', 'mcq'];
 const VALID_SPECS: SpecializationKey[] = ['group-a', 'group-b', 'group-c'];
 const VALID_TRACKS: HonoursTrackKey[] = ['honours', 'honours-research'];
+
+type FormatFilter = 'all' | 'theory-75' | 'objective-mcq';
+
+function defaultTabForSubject(sub: SubjectItem): TabKey {
+  return getExamFormat(sub) === 'objective-mcq' && (getObjectiveMockBank(sub.id)?.length ?? 0) > 0
+    ? 'mock'
+    : 'notes';
+}
 
 function getTimeGreeting(): string {
   const hr = new Date().getHours();
@@ -164,6 +168,7 @@ export function App() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initial.subjectId);
   const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
   const [progressTick, setProgressTick] = useState(0);
 
   // Sync theme to DOM
@@ -420,466 +425,520 @@ export function App() {
           : ''
       }`
     : '';
-  const trackLine = formatTrackLine(Boolean(profile), degree, semMeta.roman, profileSummary);
+  const goHome = () => {
+    setQuery('');
+    setSearchOpen(false);
+    navigate({ subjectId: null, view: 'home' });
+  };
+  const goView = (view: AppView) => {
+    setQuery('');
+    setSearchOpen(false);
+    navigate({ view, subjectId: null });
+  };
+  const onSearchChange = (value: string) => {
+    setQuery(value);
+    if (selectedSubjectId || activeView !== 'home') {
+      navigate({ subjectId: null, view: 'home' }, true);
+    }
+  };
+  const openSubject = (sub: SubjectItem) => {
+    setQuery('');
+    setSearchOpen(false);
+    navigate({
+      degree,
+      sem: sub.semester,
+      subjectId: sub.id,
+      tab: defaultTabForSubject(sub),
+      view: 'home',
+    });
+  };
+
+  const lastRecent = recentSubjects[0] ?? null;
+  const openRecent = () => {
+    if (!lastRecent) return;
+    const sub =
+      BCA_SUBJECTS.find((x) => x.id === lastRecent.id) ??
+      BBA_SUBJECTS.find((x) => x.id === lastRecent.id);
+    navigate({
+      degree: lastRecent.degree,
+      sem: lastRecent.sem,
+      subjectId: lastRecent.id,
+      tab: sub ? defaultTabForSubject(sub) : 'notes',
+      view: 'home',
+    });
+  };
+
+  const isHome = activeView === 'home' && !selectedSubject;
+  const flashcardsActive = Boolean(selectedSubject) && activeTab === 'flashcards';
+
+  const formatCounts = {
+    all: semesterSubjects.length,
+    'theory-75': semesterSubjects.filter((x) => getExamFormat(x) === 'theory-75').length,
+    'objective-mcq': semesterSubjects.filter((x) => getExamFormat(x) === 'objective-mcq').length,
+  };
+  const effectiveFilter: FormatFilter =
+    formatFilter !== 'all' && formatCounts[formatFilter] === 0 ? 'all' : formatFilter;
+  const passesFilter = (x: SubjectItem) =>
+    effectiveFilter === 'all' || getExamFormat(x) === effectiveFilter;
+  const filteredMain = mainSubjects.filter(passesFilter);
+  const filteredOr = orSubjects.filter(passesFilter);
+
+  const navItems: { key: string; label: string; icon: typeof LayoutGrid; active: boolean; onClick: () => void; badge?: string }[] = [
+    { key: 'home', label: 'My Subjects', icon: LayoutGrid, active: isHome && !query.trim(), onClick: goHome },
+    { key: 'pyqs', label: 'PYQ Archive', icon: FileArchive, active: activeView === 'pyqs' && !selectedSubject, onClick: () => goView('pyqs') },
+    { key: 'aptitude', label: 'Aptitude', icon: Brain, active: activeView === 'aptitude' && !selectedSubject, onClick: () => goView('aptitude'), badge: '45Q' },
+    { key: 'flashcards', label: '3D Flashcards', icon: Layers, active: flashcardsActive, onClick: openFirstFlashcards },
+    { key: 'about', label: 'NEP & About', icon: Info, active: activeView === 'about' && !selectedSubject, onClick: () => goView('about') },
+  ];
+
+  const degreeSwitch = (
+    <div className="degree-switch" role="group" aria-label="Select Degree">
+      {(['bca', 'bba'] as DegreeKey[]).map((d) => (
+        <button
+          key={d}
+          type="button"
+          className={`degree-tab ${degree === d ? 'active' : ''}`}
+          aria-pressed={degree === d}
+          onClick={() => {
+            setQuery('');
+            navigate({ degree: d, subjectId: null, view: 'home' });
+          }}
+        >
+          {d.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+
+  const themeButton = (
+    <button
+      type="button"
+      className="icon-btn"
+      onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+      aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+      title={theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+    >
+      {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+    </button>
+  );
+
+  const profileChip = user ? (
+    <button
+      type="button"
+      className="profile-chip"
+      onClick={() => setEditingProfile(true)}
+      title="Edit profile"
+    >
+      <UserIcon size={14} /> <span className="profile-name">{firstName}</span>
+    </button>
+  ) : (
+    <button type="button" className="profile-chip" onClick={() => setGuestMode(false)}>
+      <UserIcon size={14} /> <span className="profile-name">Sign In</span>
+    </button>
+  );
+
+  const resumePill = lastRecent ? (
+    <button type="button" className="resume-pill" onClick={openRecent} title={lastRecent.title}>
+      <span className="resume-label">Resume:</span> <strong>{lastRecent.code}</strong>
+      <ArrowRight size={13} />
+    </button>
+  ) : null;
+
+  const semRail = (
+    <div className="sem-rail" role="tablist" aria-label="Semesters">
+      {activeSemesters.map((sm) => (
+        <button
+          key={sm.sem}
+          type="button"
+          role="tab"
+          aria-selected={selectedSem === sm.sem}
+          className={`sem-rail-pill ${selectedSem === sm.sem ? 'active' : ''}`}
+          onClick={() => {
+            setQuery('');
+            navigate({ sem: sm.sem, subjectId: null, view: 'home' });
+          }}
+        >
+          <span className="sem-rail-title">Sem {sm.roman}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderGrid = (list: SubjectItem[], showSemTag = false) => (
+    <div className="subjects-grid">
+      {list.map((sub, idx) => (
+        <SubjectCard
+          key={sub.id}
+          subject={sub}
+          index={idx}
+          showSemTag={showSemTag}
+          onOpen={() => openSubject(sub)}
+        />
+      ))}
+    </div>
+  );
 
   return (
-    <div>
-      <header className="site-header">
-        <div className="container">
-          <div className="pwa-header-row">
-            <div
-              className="brand-lockup"
-              onClick={() => {
-                setQuery('');
-                setSearchOpen(false);
-                navigate({ subjectId: null, view: 'home' });
-              }}
-            >
-              <ResenceLogo size={30} />
-              <div>
-                <h1 className="brand-title-compact">Resence Study</h1>
-                <p className="brand-sub desktop-only-sub">
-                  CCSU NEP · {degree.toUpperCase()} · {selectedSem <= 2 ? '2026–27 Session' : '2025–26 Batch'}
-                </p>
-              </div>
-            </div>
+    <div className={`app-shell ${selectedSubject ? 'in-workspace' : ''}`}>
+      {/* ===== Desktop Frosted Sidebar ===== */}
+      <aside className="app-sidebar" aria-label="Primary navigation">
+        <button type="button" className="side-brand" onClick={goHome}>
+          <ResenceLogo size={30} />
+          <span>
+            <span className="brand-title-compact">Resence Study</span>
+            <span className="brand-sub">CCSU NEP · {degree.toUpperCase()}</span>
+          </span>
+        </button>
 
-            <div className="header-actions">
-              {!profile && (
-                <div className="degree-switch" role="group" aria-label="Select Degree">
-                  <button
-                    type="button"
-                    className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
-                    onClick={() => {
-                      setQuery('');
-                      navigate({ degree: 'bca', subjectId: null, view: 'home' });
-                    }}
-                  >
-                    BCA
-                  </button>
-                  <button
-                    type="button"
-                    className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
-                    onClick={() => {
-                      setQuery('');
-                      navigate({ degree: 'bba', subjectId: null, view: 'home' });
-                    }}
-                  >
-                    BBA
-                  </button>
-                </div>
-              )}
+        {!profile && degreeSwitch}
 
+        <nav className="side-nav">
+          {navItems.map((item) => {
+            const NavIcon = item.icon;
+            return (
               <button
+                key={item.key}
                 type="button"
-                className={`pill-btn nav-pill ${activeView === 'pyqs' && !selectedSubject ? 'active' : ''}`}
+                className={`side-nav-item ${item.active ? 'active' : ''}`}
+                aria-current={item.active ? 'page' : undefined}
+                onClick={item.onClick}
+              >
+                <NavIcon size={16} />
+                <span>{item.label}</span>
+                {item.badge && <span className="side-nav-badge">{item.badge}</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="side-section-label">Semester</div>
+        {!profile ? (
+          <div className="side-sem-grid" role="tablist" aria-label="Semesters">
+            {activeSemesters.map((sm) => (
+              <button
+                key={sm.sem}
+                type="button"
+                role="tab"
+                aria-selected={selectedSem === sm.sem && isHome}
+                className={`side-sem-btn ${selectedSem === sm.sem ? 'active' : ''}`}
                 onClick={() => {
                   setQuery('');
-                  setSearchOpen(false);
-                  navigate({
-                    view: activeView === 'pyqs' && !selectedSubject ? 'home' : 'pyqs',
-                    subjectId: null,
-                  });
+                  navigate({ sem: sm.sem, subjectId: null, view: 'home' });
                 }}
-                title="Previous Year & Model Question Papers"
               >
-                <FileArchive size={14} /> <span className="nav-pill-label">PYQs</span>
+                Sem {sm.roman}
               </button>
+            ))}
+          </div>
+        ) : (
+          <button type="button" className="side-sem-locked" onClick={() => setEditingProfile(true)}>
+            <strong>Sem {semMeta.roman}</strong>
+            <span>From your profile · Change</span>
+          </button>
+        )}
 
-              <button
-                type="button"
-                className={`pill-btn nav-pill ${activeView === 'aptitude' && !selectedSubject ? 'active' : ''}`}
-                onClick={() => {
-                  setQuery('');
-                  setSearchOpen(false);
-                  navigate({
-                    view: activeView === 'aptitude' && !selectedSubject ? 'home' : 'aptitude',
-                    subjectId: null,
-                  });
-                }}
-                title="Aptitude & Logical Reasoning"
-              >
-                <Brain size={14} /> <span className="nav-pill-label">Aptitude</span>
-              </button>
-
-              <button
-                type="button"
-                className={`pill-btn nav-pill ${activeView === 'about' && !selectedSubject ? 'active' : ''}`}
-                onClick={() => {
-                  setQuery('');
-                  setSearchOpen(false);
-                  navigate({
-                    view: activeView === 'about' && !selectedSubject ? 'home' : 'about',
-                    subjectId: null,
-                  });
-                }}
-                title="About Resence Study & NEP 4-Year Guide"
-              >
-                <Info size={14} /> <span className="nav-pill-label">About</span>
-              </button>
-
+        <div className="side-bottom">
+          <SidebarProgressCard stats={studyStats} />
+          <div className="side-utility-row">
+            {themeButton}
+            {installEvent && (
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-                aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-                title={theme === 'light' ? 'Dark Mode' : 'Light Mode'}
+                onClick={async () => {
+                  await installEvent.prompt();
+                  setInstallEvent(null);
+                }}
+                title="Install Resence Study App"
+                aria-label="Install app"
               >
-                {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+                <Download size={15} />
               </button>
-
+            )}
+            {profileChip}
+            {user && (
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setSearchOpen((o) => !o)}
-                aria-label="Search subjects"
-                title="Search subjects"
+                onClick={() => signOutUser()}
+                aria-label="Sign out"
+                title="Sign out"
               >
-                {searchOpen ? <X size={15} /> : <Search size={15} />}
+                <LogOut size={14} />
               </button>
+            )}
+          </div>
+        </div>
+      </aside>
 
-              {installEvent && (
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={async () => {
-                    await installEvent.prompt();
-                    setInstallEvent(null);
-                  }}
-                  title="Install Resence Study App"
-                >
-                  <Download size={15} />
-                </button>
-              )}
+      {/* ===== Main Canvas ===== */}
+      <div className="app-main">
+        <header className="app-topbar">
+          <button type="button" className="topbar-brand" onClick={goHome}>
+            <ResenceLogo size={26} />
+            <span className="brand-title-compact">Resence Study</span>
+          </button>
 
-              {user ? (
-                <>
-                  <button
-                    type="button"
-                    className="profile-chip"
-                    onClick={() => setEditingProfile(true)}
-                  >
-                    <UserIcon size={14} /> {firstName}
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => signOutUser()}
-                    aria-label="Sign out"
-                    title="Sign out"
-                  >
-                    <LogOut size={14} />
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="profile-chip"
-                  onClick={() => setGuestMode(false)}
-                >
-                  <UserIcon size={14} /> Sign In
-                </button>
-              )}
-            </div>
+          <div className="topbar-search">
+            <Search size={15} className="search-icon" />
+            <input
+              type="search"
+              className="search-input"
+              placeholder={`Search ${degree.toUpperCase()} subjects, codes…`}
+              aria-label="Search subjects"
+              value={query}
+              onChange={(e) => onSearchChange(e.target.value)}
+            />
           </div>
 
-          {searchOpen && (
-            <div className="mobile-search-drawer">
-              <div className="search-wrap" style={{ width: '100%' }}>
-                <Search size={15} className="search-icon" />
-                <input
-                  type="search"
-                  autoFocus
-                  className="search-input"
-                  placeholder={`Search ${degree.toUpperCase()} subject or code…`}
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    if (selectedSubjectId || activeView !== 'home') {
-                      navigate({ subjectId: null, view: 'home' }, true);
-                    }
-                  }}
-                />
-              </div>
+          <div className="topbar-actions">
+            <span className="desktop-only">{resumePill}</span>
+            <button
+              type="button"
+              className="icon-btn mobile-only"
+              onClick={() => setSearchOpen((o) => !o)}
+              aria-label="Search subjects"
+              title="Search subjects"
+            >
+              {searchOpen ? <X size={15} /> : <Search size={15} />}
+            </button>
+            <UpdatesPopover onOpenPyqs={() => goView('pyqs')} onOpenAbout={() => goView('about')} />
+            <span className="mobile-only">{themeButton}</span>
+            <span className="mobile-only">{profileChip}</span>
+          </div>
+        </header>
+
+        {searchOpen && (
+          <div className="mobile-search-drawer mobile-only">
+            <div className="search-wrap" style={{ width: '100%' }}>
+              <Search size={15} className="search-icon" />
+              <input
+                type="search"
+                autoFocus
+                className="search-input"
+                placeholder={`Search ${degree.toUpperCase()} subject or code…`}
+                aria-label="Search subjects"
+                value={query}
+                onChange={(e) => onSearchChange(e.target.value)}
+              />
             </div>
-          )}
-        </div>
-      </header>
+          </div>
+        )}
 
-      <main className="container">
-        {activeView === 'aptitude' && !selectedSubject ? (
-          <AptitudeHub onBack={() => navigate({ view: 'home' })} />
-        ) : activeView === 'pyqs' && !selectedSubject ? (
-          <PyqHub
-            initialDegree={degree}
-            initialSemester={selectedSem}
-            onBack={() => navigate({ view: 'home' })}
-          />
-        ) : activeView === 'about' && !selectedSubject ? (
-          <AboutHub onBack={() => navigate({ view: 'home' })} />
-        ) : selectedSubject ? (
-          <SubjectWorkspace
-            subject={selectedSubject}
-            semesterRoman={
-              activeSemesters.find((s) => s.sem === selectedSubject.semester)?.roman ??
-              String(selectedSubject.semester)
-            }
-            activeTab={activeTab}
-            onTabChange={(tab) => navigate({ tab })}
-            onBack={() =>
-              navigate({
-                degree: profile ? profile.degree : degree,
-                sem: profile ? profile.semester : selectedSubject.semester,
-                subjectId: null,
-                view: 'home',
-              })
-            }
-          />
-        ) : query.trim() ? (
-          <section className="sem-section app-fade">
-            <div className="subjects-header">
-              <h2 className="subjects-heading">
-                {degree.toUpperCase()} Results ({searchResults.length})
-              </h2>
-              <button
-                type="button"
-                className="pill-btn"
-                onClick={() => {
-                  setQuery('');
-                  setSearchOpen(false);
-                }}
-              >
-                Clear
-              </button>
-            </div>
-            {searchResults.length === 0 ? (
-              <div className="panel-card">
-                <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
-                  No subjects matched “{query}”.
-                </p>
-              </div>
-            ) : (
-              <div className="subjects-grid">
-                {searchResults.map((sub, idx) => (
-                  <SubjectCard
-                    key={sub.id}
-                    subject={sub}
-                    index={idx}
-                    showSemTag
-                    onOpen={() => {
-                      setQuery('');
-                      setSearchOpen(false);
-                      navigate({
-                        degree,
-                        sem: sub.semester,
-                        subjectId: sub.id,
-                        tab: 'videos',
-                        view: 'home',
-                      });
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        ) : (
-          <div className="app-fade">
-            {/* Welcome Hero + Real Study Progress */}
-            <WelcomeHero
-              greeting={greeting}
-              firstName={firstName}
-              trackLine={trackLine}
-              stats={studyStats}
-              onOpenPyqs={() => navigate({ view: 'pyqs', subjectId: null })}
-              onOpenFlashcards={openFirstFlashcards}
-            />
-
-            {/* Quick-Access Colourful Cards */}
-            <QuickAccessStrip
-              onOpenPyqs={() => navigate({ view: 'pyqs', subjectId: null })}
-              onOpenAptitude={() => navigate({ view: 'aptitude', subjectId: null })}
-              onOpenFlashcards={openFirstFlashcards}
-              onOpenAbout={() => navigate({ view: 'about', subjectId: null })}
-            />
-
-            {/* Recently Accessed & Updates */}
-            <RecentAndAnnouncements
-              recents={recentSubjects}
-              onOpenRecent={(item) =>
+        <main className="app-content">
+          {activeView === 'aptitude' && !selectedSubject ? (
+            <AptitudeHub onBack={goHome} />
+          ) : activeView === 'pyqs' && !selectedSubject ? (
+            <PyqHub initialDegree={degree} initialSemester={selectedSem} onBack={goHome} />
+          ) : activeView === 'about' && !selectedSubject ? (
+            <AboutHub onBack={goHome} />
+          ) : selectedSubject ? (
+            <SubjectWorkspace
+              subject={selectedSubject}
+              semesterRoman={
+                activeSemesters.find((x) => x.sem === selectedSubject.semester)?.roman ??
+                String(selectedSubject.semester)
+              }
+              activeTab={activeTab}
+              onTabChange={(tab) => navigate({ tab })}
+              onBack={() =>
                 navigate({
-                  degree: item.degree,
-                  sem: item.sem,
-                  subjectId: item.id,
-                  tab: 'videos',
+                  degree: profile ? profile.degree : degree,
+                  sem: profile ? profile.semester : selectedSubject.semester,
+                  subjectId: null,
                   view: 'home',
                 })
               }
-              onOpenPyqs={() => navigate({ view: 'pyqs', subjectId: null })}
-              onOpenAbout={() => navigate({ view: 'about', subjectId: null })}
             />
+          ) : query.trim() ? (
+            <section className="app-fade">
+              <div className="subjects-hero-bar">
+                <h2 className="subjects-heading">
+                  {degree.toUpperCase()} Results ({searchResults.length})
+                </h2>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  onClick={() => {
+                    setQuery('');
+                    setSearchOpen(false);
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
+              {searchResults.length === 0 ? (
+                <div className="panel-card">
+                  <p style={{ margin: 0, color: 'var(--ink-muted)' }}>No subjects matched “{query}”.</p>
+                </div>
+              ) : (
+                renderGrid(searchResults, true)
+              )}
+            </section>
+          ) : (
+            <div className="app-fade home-view">
+              {/* Mobile / Tablet compact controls */}
+              <div className="mobile-home-controls mobile-only">
+                {!profile && degreeSwitch}
+                {!profile && semRail}
+                {resumePill}
+              </div>
 
-            {/* Horizontal Semester Rail (Guest / No Saved Profile only) */}
-            {!profile && (
-              <section className="sem-section">
-                <div className="sem-rail" role="tablist" aria-label="Semesters">
-                  {activeSemesters.map((s) => (
-                    <button
-                      key={s.sem}
-                      type="button"
-                      role="tab"
-                      aria-selected={selectedSem === s.sem}
-                      className={`sem-rail-pill ${selectedSem === s.sem ? 'active' : ''}`}
-                      onClick={() => {
-                        setQuery('');
-                        navigate({ sem: s.sem, subjectId: null, view: 'home' });
-                      }}
-                    >
-                      <span className="sem-rail-title">Sem {s.roman}</span>
-                      <span className="sem-rail-meta">{s.totalCredits} Credits</span>
-                    </button>
-                  ))}
+              <section className="subjects-hero-bar">
+                <div>
+                  <p className="hero-greeting">
+                    {greeting}, {firstName}
+                  </p>
+                  <h2 className="subjects-heading">
+                    {degree.toUpperCase()} · Semester {semMeta.roman} · {semesterSubjects.length}{' '}
+                    {semesterSubjects.length === 1 ? 'Course' : 'Courses'}
+                  </h2>
+                  {profile && <p className="hero-sub">{profileSummary}</p>}
+                </div>
+
+                <div className="format-filter" role="group" aria-label="Filter by exam format">
+                  {(
+                    [
+                      { key: 'all', label: 'All' },
+                      { key: 'theory-75', label: 'Theory · 75M' },
+                      { key: 'objective-mcq', label: 'Objective MCQ' },
+                    ] as { key: FormatFilter; label: string }[]
+                  )
+                    .filter((f) => f.key === 'all' || formatCounts[f.key] > 0)
+                    .map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        className={`pill-btn ${effectiveFilter === f.key ? 'active' : ''}`}
+                        aria-pressed={effectiveFilter === f.key}
+                        onClick={() => setFormatFilter(f.key)}
+                      >
+                        {f.label} <span className="pill-count">{formatCounts[f.key]}</span>
+                      </button>
+                    ))}
                 </div>
               </section>
-            )}
 
-            {/* Specialization & Honours Track Controls (Guest / No Saved Profile only) */}
-            {!profile && (semMeta.hasSpecializations || semMeta.hasHonoursTrack) && (
-              <section className="controls-panel">
-                {semMeta.hasHonoursTrack && (
-                  <div className="control-row">
-                    <span className="control-title">4th Year Track</span>
-                    <div className="pill-group">
-                      {(['honours', 'honours-research'] as HonoursTrackKey[]).map((track) => (
-                        <button
-                          key={track}
-                          type="button"
-                          className={`pill-btn ${honoursTrack === track ? 'active' : ''}`}
-                          onClick={() => navigate({ track })}
-                        >
-                          {HONOURS_TRACK_LABELS[track]}
-                        </button>
-                      ))}
+              {!profile && (semMeta.hasSpecializations || semMeta.hasHonoursTrack) && (
+                <section className="controls-panel">
+                  {semMeta.hasHonoursTrack && (
+                    <div className="control-row">
+                      <span className="control-title">4th Year Track</span>
+                      <div className="pill-group">
+                        {(['honours', 'honours-research'] as HonoursTrackKey[]).map((track) => (
+                          <button
+                            key={track}
+                            type="button"
+                            className={`pill-btn ${honoursTrack === track ? 'active' : ''}`}
+                            onClick={() => navigate({ track })}
+                          >
+                            {HONOURS_TRACK_LABELS[track]}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {degree === 'bca' && semMeta.hasSpecializations && semMeta.availableSpecs && (
-                  <div className="control-row">
-                    <span className="control-title">Specialization</span>
-                    <div className="pill-group">
-                      {semMeta.availableSpecs.map((spec) => (
-                        <button
-                          key={spec}
-                          type="button"
-                          className={`pill-btn ${effectiveSpec === spec ? 'active' : ''}`}
-                          onClick={() => navigate({ spec })}
-                        >
-                          {BCA_SPEC_LABELS[spec]}
-                        </button>
-                      ))}
+                  {degree === 'bca' && semMeta.hasSpecializations && semMeta.availableSpecs && (
+                    <div className="control-row">
+                      <span className="control-title">Specialization</span>
+                      <div className="pill-group">
+                        {semMeta.availableSpecs.map((spec) => (
+                          <button
+                            key={spec}
+                            type="button"
+                            className={`pill-btn ${effectiveSpec === spec ? 'active' : ''}`}
+                            onClick={() => navigate({ spec })}
+                          >
+                            {BCA_SPEC_LABELS[spec]}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {degree === 'bba' && semMeta.hasSpecializations && (
-                  <div className="control-row">
-                    <span className="control-title">BBA Streams (Sem V–VIII)</span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-                      Finance · Marketing · HR · Analytics · IB · SCM
-                    </span>
-                  </div>
-                )}
-              </section>
-            )}
+                  {degree === 'bba' && semMeta.hasSpecializations && (
+                    <div className="control-row">
+                      <span className="control-title">BBA Streams (Sem V–VIII)</span>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                        Finance · Marketing · HR · Analytics · IB · SCM
+                      </span>
+                    </div>
+                  )}
+                </section>
+              )}
 
-            {/* Main Subjects (Circled exitMilestone badge cleanly removed per Tanya feedback) */}
-            <section style={{ marginTop: '6px' }}>
-              <div className="subjects-header">
-                <h2 className="subjects-heading">
-                  {degree.toUpperCase()} Sem {semMeta.roman} Subjects
-                </h2>
-                <span className="subjects-count-copy">
-                  {semesterSubjects.length} {semesterSubjects.length === 1 ? 'Course' : 'Courses'}
-                </span>
-              </div>
+              {renderGrid(filteredMain)}
 
-              <div className="subjects-grid">
-                {mainSubjects.map((sub, idx) => (
-                  <SubjectCard
-                    key={sub.id}
-                    subject={sub}
-                    index={idx}
-                    onOpen={() => {
-                      setQuery('');
-                      navigate({
-                        degree,
-                        sem: sub.semester,
-                        subjectId: sub.id,
-                        tab: 'videos',
-                        view: 'home',
-                      });
-                    }}
-                  />
-                ))}
-              </div>
-
-              {/* OR / Elective Choices */}
-              {orSubjects.length > 0 && (
+              {filteredOr.length > 0 && (
                 <div className="or-block">
                   <div className="or-header">
                     <div>
                       <span className="or-tag">OR / Elective</span>
                       <span style={{ marginLeft: '10px', fontSize: '0.86rem', fontWeight: 600 }}>
-                        {orSubjects[0].orGroupLabel}
+                        {filteredOr[0].orGroupLabel}
                       </span>
                     </div>
                   </div>
-                  <div className="subjects-grid" style={{ marginBottom: 0 }}>
-                    {orSubjects.map((sub, idx) => (
-                      <SubjectCard
-                        key={sub.id}
-                        subject={sub}
-                        index={idx}
-                        onOpen={() => {
-                          setQuery('');
-                          navigate({
-                            degree,
-                            sem: sub.semester,
-                            subjectId: sub.id,
-                            tab: 'videos',
-                            view: 'home',
-                          });
-                        }}
-                      />
-                    ))}
-                  </div>
+                  {renderGrid(filteredOr)}
                 </div>
               )}
-            </section>
-          </div>
-        )}
-      </main>
 
-      <footer className="container site-footer">
-        <span>Resence Study — Notes, Model Papers &amp; Exam Guide</span>
-        <div className="footer-links">
-          <button
-            type="button"
-            className="text-link-btn"
-            onClick={() => navigate({ view: 'pyqs', subjectId: null })}
-          >
-            PYQ Archive
-          </button>
-          <button
-            type="button"
-            className="text-link-btn"
-            onClick={() => navigate({ view: 'about', subjectId: null })}
-          >
-            About &amp; NEP Guide
-          </button>
-          <span>© 2026 Resence</span>
-        </div>
-      </footer>
+              {filteredMain.length === 0 && filteredOr.length === 0 && (
+                <div className="panel-card">
+                  <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
+                    No subjects in this filter for Semester {semMeta.roman}.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+
+        <footer className="site-footer">
+          <span>Resence Study — Notes, Model Papers &amp; Exam Guide</span>
+          <div className="footer-links">
+            <button type="button" className="text-link-btn" onClick={() => goView('pyqs')}>
+              PYQ Archive
+            </button>
+            <button type="button" className="text-link-btn" onClick={() => goView('about')}>
+              About &amp; NEP Guide
+            </button>
+            <span>© 2026 Resence</span>
+          </div>
+        </footer>
+      </div>
+
+      {/* ===== Mobile / Tablet Frosted Bottom Dock (hidden inside a subject, which has its own tab dock) ===== */}
+      {!selectedSubject && (
+        <nav className="mobile-bottom-dock" aria-label="Primary navigation">
+          {navItems
+            .filter((n) => n.key !== 'flashcards')
+            .map((item) => {
+              const DockIcon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`dock-item ${item.active ? 'active' : ''}`}
+                  aria-current={item.active ? 'page' : undefined}
+                  onClick={item.onClick}
+                >
+                  <DockIcon size={18} />
+                  <span>
+                    {item.key === 'home'
+                      ? 'Subjects'
+                      : item.key === 'pyqs'
+                      ? 'PYQs'
+                      : item.key === 'about'
+                      ? 'About'
+                      : item.label}
+                  </span>
+                </button>
+              );
+            })}
+        </nav>
+      )}
     </div>
   );
 }
@@ -897,11 +956,13 @@ function SubjectCard({
 }) {
   const visual = getSubjectVisual(subject);
   const Icon = visual.icon;
+  const format: ExamFormat = getExamFormat(subject);
+  const isObjective = format === 'objective-mcq';
+  const mcqCount = isObjective ? getObjectiveMockBank(subject.id)?.length ?? 0 : 0;
   const hasNotesPdf = (subject.noteDocs?.length ?? 0) > 0;
-  const hasModelPapers = (subject.modelPaperDocs?.length ?? 0) > 0;
+  const paperCount = subject.modelPaperDocs?.length ?? 0;
   const hasVideo = subject.videos.length > 0;
   const hasFlashcards = Boolean(SEM1_FLASHCARDS[subject.id]?.length);
-  const hasMock = Boolean(SEM1_MOCKS[subject.id]?.length);
 
   return (
     <button
@@ -918,43 +979,56 @@ function SubjectCard({
             </span>
             <span className="code-badge">{subject.code}</span>
           </div>
-          <span className="type-badge">
-            {showSemTag ? `Sem ${subject.semester} · ` : ''}
-            {subject.courseType} · {subject.credits} Cr
+          <span className={`format-badge ${isObjective ? 'objective' : 'theory'}`}>
+            {getExamFormatBadge(format)}
           </span>
         </div>
 
         <h3 className="subject-title">{subject.title}</h3>
         <div className="subject-meta">
-          {subject.practicalCode
-            ? `Practical: ${subject.practicalCode}`
-            : `${visual.categoryLabel} · Theory`}
+          {showSemTag ? `Sem ${subject.semester} · ` : ''}
+          {subject.courseType} · {subject.credits} Cr
+          {subject.practicalCode ? ` · Practical: ${subject.practicalCode}` : ''}
         </div>
       </div>
 
       <div className="subject-foot">
         <div className="resource-chips">
-          <span className="rchip">
-            <PlayCircle size={12} /> {hasVideo ? 'Video' : 'Lectures'}
-          </span>
-          <span className="rchip">
-            <BookOpen size={12} /> {hasNotesPdf ? 'Notes' : 'Summary'}
-          </span>
-          {hasModelPapers && (
-            <span className="rchip">
-              <FileText size={12} /> {subject.modelPaperDocs!.length}{' '}
-              {subject.modelPaperDocs!.length === 1 ? 'Paper' : 'Papers'}
-            </span>
-          )}
-          {hasFlashcards && (
-            <span className="rchip highlight">
-              <Layers size={12} /> Cards
-            </span>
-          )}
-          {hasMock && (
-            <span className="rchip highlight">
-              <CheckSquare size={12} /> Mock
-            </span>
+          {isObjective ? (
+            <>
+              {mcqCount > 0 && (
+                <span className="rchip highlight">
+                  <CheckSquare size={12} /> {mcqCount}Q MCQ
+                </span>
+              )}
+              <span className="rchip">
+                <BookOpen size={12} /> Quick Notes
+              </span>
+              {paperCount > 0 && (
+                <span className="rchip">
+                  <FileText size={12} /> {paperCount} {paperCount === 1 ? 'Paper' : 'Papers'}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="rchip">
+                <BookOpen size={12} /> {hasNotesPdf ? 'Notes' : 'Summary'}
+              </span>
+              {paperCount > 0 && (
+                <span className="rchip">
+                  <FileText size={12} /> {paperCount} {paperCount === 1 ? 'Paper' : 'Papers'}
+                </span>
+              )}
+              <span className="rchip">
+                <PlayCircle size={12} /> {hasVideo ? 'Video' : 'Lectures'}
+              </span>
+              {hasFlashcards && (
+                <span className="rchip highlight">
+                  <Layers size={12} /> Cards
+                </span>
+              )}
+            </>
           )}
         </div>
         <ArrowRight size={14} className="subject-arrow" />
