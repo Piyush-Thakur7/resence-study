@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowRight,
@@ -35,11 +35,20 @@ import {
 } from './data/bbaSyllabus';
 import { getSubjectFlashcards } from './data/allFlashcards';
 import { getSubjectVideos } from './data/subjectVideos';
-import { SubjectWorkspace, type TabKey } from './components/SubjectWorkspace';
-import { AptitudeHub } from './components/AptitudeHub';
-import { PyqHub } from './components/PyqHub';
-import { AboutHub, type AboutSubTab } from './components/AboutHub';
-import { FlashcardsHub } from './components/FlashcardsHub';
+import type { TabKey } from './components/SubjectWorkspace';
+import type { AboutSubTab } from './components/AboutHub';
+
+const SubjectWorkspace = lazy(() =>
+  import('./components/SubjectWorkspace').then((m) => ({ default: m.SubjectWorkspace }))
+);
+const AptitudeHub = lazy(() =>
+  import('./components/AptitudeHub').then((m) => ({ default: m.AptitudeHub }))
+);
+const PyqHub = lazy(() => import('./components/PyqHub').then((m) => ({ default: m.PyqHub })));
+const AboutHub = lazy(() => import('./components/AboutHub').then((m) => ({ default: m.AboutHub })));
+const FlashcardsHub = lazy(() =>
+  import('./components/FlashcardsHub').then((m) => ({ default: m.FlashcardsHub }))
+);
 import { SidebarProgressCard, UpdatesPopover } from './components/DashboardWidgets';
 import { getExamFormat, getObjectiveMockBank, type ExamFormat } from './lib/examFormat';
 import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
@@ -196,17 +205,27 @@ export function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  // Firebase Auth listener
+  // Firebase Auth listener with failsafe timeouts so slow/blocked networks never stall startup
   useEffect(() => {
     if (!isFirebaseConfigured) return;
+    let settled = false;
+    const authTimer = window.setTimeout(() => {
+      if (!settled) setAuthReady(true);
+    }, 2000);
+
     const unsub = subscribeToAuth(async (u) => {
+      settled = true;
+      window.clearTimeout(authTimer);
       setUser(u);
       setAuthReady(true);
       if (u) {
         setGuestMode(false);
         setProfileLoading(true);
         try {
-          const p = await getUserProfile(u.uid);
+          const p = await Promise.race<UserProfile | null>([
+            getUserProfile(u.uid),
+            new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 4000)),
+          ]);
           setProfile(p);
           if (p) {
             const pSpec =
@@ -234,6 +253,8 @@ export function App() {
               window.history.replaceState(null, '', targetUrl);
             }
           }
+        } catch {
+          setProfile(null);
         } finally {
           setProfileLoading(false);
         }
@@ -241,7 +262,11 @@ export function App() {
         setProfile(null);
       }
     });
-    return unsub;
+    return () => {
+      settled = true;
+      window.clearTimeout(authTimer);
+      unsub();
+    };
   }, []);
 
   // Keep URL synced for browser Back/Forward
@@ -737,7 +762,17 @@ export function App() {
         )}
 
         <main className="app-content">
-          {activeView === 'aptitude' && !selectedSubject ? (
+          <Suspense
+            fallback={
+              <div
+                className="panel-card"
+                style={{ textAlign: 'center', padding: '32px', color: 'var(--ink-muted)' }}
+              >
+                Loading workspace…
+              </div>
+            }
+          >
+            {activeView === 'aptitude' && !selectedSubject ? (
             <AptitudeHub onBack={goHome} />
           ) : activeView === 'pyqs' && !selectedSubject ? (
             <PyqHub initialDegree={degree} initialSemester={selectedSem} onBack={goHome} />
@@ -917,6 +952,7 @@ export function App() {
               )}
             </div>
           )}
+          </Suspense>
         </main>
 
         <footer className="site-footer">

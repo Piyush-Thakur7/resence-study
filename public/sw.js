@@ -1,17 +1,69 @@
-const CACHE_NAME = 'resence-study-v6';
+const CACHE_NAME = 'resence-study-v7';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+
+const OFFLINE_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Resence Study — Offline</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #edf1f8;
+        color: #111827;
+        padding: 24px;
+        text-align: center;
+      }
+      .card {
+        max-width: 360px;
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, 0.1);
+        border-radius: 14px;
+        padding: 24px;
+      }
+      button {
+        margin-top: 14px;
+        padding: 10px 18px;
+        border-radius: 8px;
+        border: none;
+        background: #4f46e5;
+        color: #ffffff;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2 style="margin:0 0 8px;font-size:1.15rem;">Resence Study</h2>
+      <p style="margin:0;font-size:0.9rem;color:#4b5563;">Connection appears slow or offline. Check your network and retry.</p>
+      <button type="button" onclick="window.location.reload()">Retry</button>
+    </div>
+  </body>
+</html>`;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(APP_SHELL).catch(() => {}))
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
   );
 });
 
@@ -23,10 +75,19 @@ self.addEventListener('fetch', (event) => {
   // Never intercept cross-origin or auth/API requests
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML navigation, cache-first for static assets/PDFs
+  // Network-first for HTML navigation, always returning a valid Response
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => caches.match('/'))
+      fetch(request).catch(async () => {
+        const cached = await caches.match('/');
+        return (
+          cached ||
+          new Response(OFFLINE_HTML, {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          })
+        );
+      })
     );
     return;
   }
