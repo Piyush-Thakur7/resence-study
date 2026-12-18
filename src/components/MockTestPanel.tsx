@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Clock, RotateCcw, Shuffle, Trophy, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Play, RotateCcw, ShieldCheck, Shuffle, Trophy, XCircle } from 'lucide-react';
 import type { MockQuestion } from '../data/sem1Mocks';
 import { addStudySeconds, recordMockCompletion } from '../lib/studyProgress';
 import { trackEvent } from '../lib/analytics';
@@ -27,6 +27,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
   // Default strictly to deferred 'test' mode: evaluate only after submission
   const [mode, setMode] = useState<'test' | 'study'>('test');
   const [examSize, setExamSize] = useState<40 | 'ALL'>(() => (questions.length >= 40 ? 40 : 'ALL'));
+  const [started, setStarted] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
   const [attemptSeed, setAttemptSeed] = useState(() => Math.floor(Date.now() % 10000) + 1);
@@ -67,7 +68,8 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
   useEffect(() => {
     setUnitFilter('ALL');
     setExamSize(questions.length >= 40 ? 40 : 'ALL');
-  }, [questions]);
+    setStarted(false);
+  }, [questions, subjectId]);
 
   useEffect(() => {
     setAnswers({});
@@ -75,9 +77,9 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
     setSecondsLeft(visibleQuestions.length * 60);
   }, [questions, unitFilter, mode, examSize, attemptSeed, visibleQuestions.length]);
 
-  // Wall-clock timer during active test mode
+  // Wall-clock timer during active test mode ONLY after clicking Start Test
   useEffect(() => {
-    if (mode !== 'test' || submitted || visibleQuestions.length === 0) return;
+    if (mode !== 'test' || !started || submitted || visibleQuestions.length === 0) return;
     const deadline = Date.now() + visibleQuestions.length * 60 * 1000;
     const timer = window.setInterval(() => {
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -87,7 +89,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [mode, submitted, visibleQuestions.length, attemptSeed]);
+  }, [mode, started, submitted, visibleQuestions.length, attemptSeed]);
 
   // Track real active test time when visible
   useEffect(() => {
@@ -150,6 +152,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
     setAnswers({});
     setSubmitted(false);
     setAttemptSeed((s) => s + 17);
+    setStarted(true);
   };
 
   const pctScore = Math.round((correctCount / Math.max(visibleQuestions.length, 1)) * 100);
@@ -195,7 +198,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
                 background: 'var(--surface-subtle)',
               }}
             >
-              <Clock size={14} /> {formatTime(secondsLeft)}
+              <Clock size={14} /> {started ? formatTime(secondsLeft) : `${formatTime(secondsLeft)} · Ready`}
             </span>
           )}
           <span
@@ -277,7 +280,60 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
         </div>
       </div>
 
-      {mode === 'test' && submitted && (
+      {mode === 'test' && !started && (
+        <div className="mock-intro-card">
+          <div className="mock-intro-grid">
+            <div className="mock-stat-box">
+              <span>Questions</span>
+              <strong>{visibleQuestions.length} MCQs</strong>
+            </div>
+            <div className="mock-stat-box">
+              <span>Time Limit</span>
+              <strong>{visibleQuestions.length} Minutes</strong>
+            </div>
+            <div className="mock-stat-box">
+              <span>Marking Scheme</span>
+              <strong>+1 Right · 0 Negative</strong>
+            </div>
+            <div className="mock-stat-box">
+              <span>Evaluation</span>
+              <strong>Shown After Submit</strong>
+            </div>
+          </div>
+
+          <ul className="mock-intro-rules">
+            <li>
+              Questions are freshly drawn and randomized across{' '}
+              <strong>{unitFilter === 'ALL' ? 'all available units' : unitFilter}</strong> on each attempt.
+            </li>
+            <li>You can switch answers freely before clicking Submit Test &amp; Evaluate.</li>
+            <li>Prefer topic-by-topic learning without a timer? Switch to <strong>Instant Check</strong> above.</li>
+          </ul>
+
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              className="download-syllabus-btn"
+              style={{ width: 'auto' }}
+              onClick={() => {
+                setSecondsLeft(visibleQuestions.length * 60);
+                setStarted(true);
+              }}
+            >
+              <Play size={15} fill="currentColor" /> Start Timed Test ({visibleQuestions.length} Qs)
+            </button>
+            <button
+              type="button"
+              className="pill-btn"
+              onClick={() => setMode('study')}
+            >
+              <ShieldCheck size={14} /> Practice with Instant Check Instead
+            </button>
+          </div>
+        </div>
+      )}
+
+      {mode === 'test' && started && submitted && (
         <div className="unit-box" style={{ display: 'grid', gap: '12px', borderColor: 'var(--accent, #2563eb)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '1rem' }}>
@@ -306,6 +362,7 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
         </div>
       )}
 
+      {(mode === 'study' || started) && (
       <div style={{ display: 'grid', gap: '14px' }}>
         {visibleQuestions.map((q, idx) => {
           const picked = answers[q.id];
@@ -410,8 +467,9 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
           );
         })}
       </div>
+      )}
 
-      {mode === 'test' && !submitted && visibleQuestions.length > 0 && (
+      {mode === 'test' && started && !submitted && visibleQuestions.length > 0 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
             {answeredCount === visibleQuestions.length

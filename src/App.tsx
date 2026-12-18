@@ -1,10 +1,11 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowRight,
   BookOpen,
   Brain,
   CheckSquare,
+  Clock,
   Download,
   FileArchive,
   FileText,
@@ -19,6 +20,13 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { ChunkErrorBoundary, lazyWithRetry } from './components/ChunkErrorBoundary';
+import {
+  clearRecentSearches,
+  getRecentSearches,
+  saveRecentSearch,
+  searchSubjects,
+} from './lib/subjectSearch';
 import {
   HONOURS_TRACK_LABELS,
   SEMESTERS as BCA_SEMESTERS,
@@ -40,15 +48,15 @@ const preloadSubjectWorkspace = () => {
   void import('./components/SubjectWorkspace');
 };
 
-const SubjectWorkspace = lazy(() =>
+const SubjectWorkspace = lazyWithRetry(() =>
   import('./components/SubjectWorkspace').then((m) => ({ default: m.SubjectWorkspace }))
 );
-const AptitudeHub = lazy(() =>
+const AptitudeHub = lazyWithRetry(() =>
   import('./components/AptitudeHub').then((m) => ({ default: m.AptitudeHub }))
 );
-const PyqHub = lazy(() => import('./components/PyqHub').then((m) => ({ default: m.PyqHub })));
-const AboutHub = lazy(() => import('./components/AboutHub').then((m) => ({ default: m.AboutHub })));
-const FlashcardsHub = lazy(() =>
+const PyqHub = lazyWithRetry(() => import('./components/PyqHub').then((m) => ({ default: m.PyqHub })));
+const AboutHub = lazyWithRetry(() => import('./components/AboutHub').then((m) => ({ default: m.AboutHub })));
+const FlashcardsHub = lazyWithRetry(() =>
   import('./components/FlashcardsHub').then((m) => ({ default: m.FlashcardsHub }))
 );
 import { SidebarProgressCard, UpdatesPopover } from './components/DashboardWidgets';
@@ -65,6 +73,7 @@ import {
 } from './lib/studyProgress';
 import { getSubjectVisual } from './lib/subjectVisuals';
 import {
+  checkAccountAccessStatus,
   getUserProfile,
   isFirebaseConfigured,
   signOutUser,
@@ -179,6 +188,7 @@ export function App() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [guestMode, setGuestMode] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const loginTrackedRef = useRef<string | null>(null);
@@ -193,6 +203,8 @@ export function App() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initial.subjectId);
   const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => getRecentSearches());
+  const [searchFocused, setSearchFocused] = useState(false);
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
   const [progressTick, setProgressTick] = useState(0);
 
@@ -237,6 +249,20 @@ export function App() {
       setUser(u);
       setAuthReady(true);
       if (u) {
+        setAuthNotice(null);
+        const access = await checkAccountAccessStatus(u);
+        if (!access.ok) {
+          setAuthNotice(access.message);
+          try {
+            window.localStorage.removeItem('resence_has_session');
+          } catch {
+            // Ignore
+          }
+          setUser(null);
+          setProfile(null);
+          await signOutUser();
+          return;
+        }
         try {
           window.localStorage.setItem('resence_has_session', '1');
         } catch {
@@ -281,7 +307,7 @@ export function App() {
             setSelectedSpec(pSpec);
             setHonoursTrack(pTrack);
             const loc = parseRouteFromLocation();
-            if (!loc.subjectId) {
+            if (!loc.subjectId && loc.view === 'home') {
               const targetUrl = buildUrl({
                 degree: p.degree,
                 sem: p.semester,
@@ -448,16 +474,18 @@ export function App() {
       : semMeta.availableSpecs[0];
   }, [semMeta, selectedSpec]);
 
-  const searchResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return activeSubjectsList.filter(
-      (s) =>
-        s.title.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q) ||
-        s.courseType.toLowerCase().includes(q)
-    );
+  const searchMatches = useMemo(() => {
+    return searchSubjects(activeSubjectsList, query);
   }, [query, activeSubjectsList]);
+
+  const searchResults = useMemo(() => searchMatches.map((m) => m.subject), [searchMatches]);
+
+  const otherDegree: DegreeKey = degree === 'bca' ? 'bba' : 'bca';
+  const otherDegreeMatches = useMemo(() => {
+    if (!query.trim() || searchResults.length > 0) return [];
+    const list = otherDegree === 'bba' ? BBA_SUBJECTS : BCA_SUBJECTS;
+    return searchSubjects(list, query).map((m) => m.subject);
+  }, [query, searchResults.length, otherDegree]);
 
   const semesterSubjects = useMemo(() => {
     return activeSubjectsList.filter((s) => {
@@ -494,9 +522,10 @@ export function App() {
 
   if (!authReady || profileLoading) {
     return (
-      <div className="auth-shell">
-        <div className="auth-card" style={{ textAlign: 'center' }}>
-          <p style={{ margin: 0, color: 'var(--ink-muted)' }}>Loading Resence Study…</p>
+      <div className="rs-boot-overlay" role="status" aria-live="polite" aria-label="Restoring session">
+        <div className="rs-boot-inner">
+          <div className="rs-boot-label">Resence Study</div>
+          <div className="rs-boot-track" />
         </div>
       </div>
     );
@@ -505,6 +534,14 @@ export function App() {
   if (!user && !guestMode) {
     return (
       <LoginGate
+        externalNotice={authNotice}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        onOpenPrivacy={() => {
+          setGuestMode(true);
+          setAboutTab('privacy');
+          navigate({ view: 'about', subjectId: null });
+        }}
         onGuestContinue={() => {
           setGuestMode(true);
           setAnalyticsActor({
@@ -572,11 +609,17 @@ export function App() {
       navigate({ subjectId: null, view: 'home' }, true);
     }
   };
-  const openSubject = (sub: SubjectItem) => {
+  const openSubject = (sub: SubjectItem, overrideDegree?: DegreeKey) => {
+    const currentQuery = query.trim();
+    if (currentQuery.length >= 2) {
+      setRecentSearches(saveRecentSearch(currentQuery));
+    }
     setQuery('');
     setSearchOpen(false);
+    setSearchFocused(false);
+    const targetDegree = overrideDegree ?? degree;
     navigate({
-      degree,
+      degree: targetDegree,
       sem: sub.semester,
       subjectId: sub.id,
       tab: defaultTabForSubject(sub),
@@ -697,7 +740,7 @@ export function App() {
     </div>
   );
 
-  const renderGrid = (list: SubjectItem[], showSemTag = false) => (
+  const renderGrid = (list: SubjectItem[], showSemTag = false, overrideDegree?: DegreeKey) => (
     <div className="subjects-grid">
       {list.map((sub, idx) => (
         <SubjectCard
@@ -705,7 +748,7 @@ export function App() {
           subject={sub}
           index={idx}
           showSemTag={showSemTag}
-          onOpen={() => openSubject(sub)}
+          onOpen={() => openSubject(sub, overrideDegree)}
         />
       ))}
     </div>
@@ -817,11 +860,47 @@ export function App() {
             <input
               type="search"
               className="search-input"
-              placeholder={`Search ${degree.toUpperCase()} subjects, codes…`}
+              placeholder={`Search ${degree.toUpperCase()} subjects, DBMS, BCA3002T, topics…`}
               aria-label="Search subjects"
               value={query}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
               onChange={(e) => onSearchChange(e.target.value)}
             />
+            {searchFocused && !query.trim() && recentSearches.length > 0 && (
+              <div className="recent-search-popover" role="region" aria-label="Recent searches">
+                <div className="recent-search-head">
+                  <span>Recent Searches</span>
+                  <button
+                    type="button"
+                    className="text-link-btn"
+                    style={{ fontSize: '0.72rem' }}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      clearRecentSearches();
+                      setRecentSearches([]);
+                    }}
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="recent-search-chips">
+                  {recentSearches.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      className="pill-btn"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        onSearchChange(item);
+                      }}
+                    >
+                      <Clock size={11} /> {item}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="topbar-actions">
@@ -842,6 +921,17 @@ export function App() {
             />
             <span className="mobile-only">{themeButton}</span>
             <span className="mobile-only">{profileChip}</span>
+            {user && (
+              <button
+                type="button"
+                className="icon-btn mobile-only"
+                onClick={() => void signOutUser()}
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <LogOut size={15} />
+              </button>
+            )}
           </div>
         </header>
 
@@ -853,89 +943,144 @@ export function App() {
                 type="search"
                 autoFocus
                 className="search-input"
-                placeholder={`Search ${degree.toUpperCase()} subject or code…`}
+                placeholder={`Search DBMS, OS, BCA3002T, SQL…`}
                 aria-label="Search subjects"
                 value={query}
                 onChange={(e) => onSearchChange(e.target.value)}
               />
             </div>
+            {!query.trim() && recentSearches.length > 0 && (
+              <div className="recent-search-chips" style={{ marginTop: '8px' }}>
+                {recentSearches.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className="pill-btn"
+                    onClick={() => onSearchChange(item)}
+                  >
+                    <Clock size={11} /> {item}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         <main className="app-content">
-          <Suspense
-            fallback={
-              <div
-                className="panel-card"
-                style={{ textAlign: 'center', padding: '32px', color: 'var(--ink-muted)' }}
-              >
-                Loading workspace…
-              </div>
-            }
+          <ChunkErrorBoundary
+            resetKey={`${activeView}:${selectedSubjectId ?? ''}:${degree}:${selectedSem}`}
+            onGoHome={goHome}
           >
-            {activeView === 'aptitude' && !selectedSubject ? (
-            <AptitudeHub onBack={goHome} />
-          ) : activeView === 'pyqs' && !selectedSubject ? (
-            <PyqHub initialDegree={degree} initialSemester={selectedSem} onBack={goHome} />
-          ) : activeView === 'flashcards' && !selectedSubject ? (
-            <FlashcardsHub
-              defaultDegree={degree}
-              defaultSemester={selectedSem}
-              onBack={goHome}
-              onOpenSubject={(sid) => {
-                const sub =
-                  BCA_SUBJECTS.find((x) => x.id === sid) ??
-                  BBA_SUBJECTS.find((x) => x.id === sid);
-                if (sub) openSubject(sub);
-              }}
-            />
-          ) : activeView === 'about' && !selectedSubject ? (
-            <AboutHub initialTab={aboutTab} onBack={goHome} />
-          ) : selectedSubject ? (
-            <SubjectWorkspace
-              subject={selectedSubject}
-              semesterRoman={
-                activeSemesters.find((x) => x.sem === selectedSubject.semester)?.roman ??
-                String(selectedSubject.semester)
-              }
-              activeTab={activeTab}
-              onTabChange={(tab) => navigate({ tab })}
-              onOpenExamPattern={openExamPatternGuide}
-              onBack={() =>
-                navigate({
-                  degree: profile ? profile.degree : degree,
-                  sem: profile ? profile.semester : selectedSubject.semester,
-                  subjectId: null,
-                  view: 'home',
-                })
-              }
-            />
-          ) : query.trim() ? (
-            <section className="app-fade">
-              <div className="subjects-hero-bar">
-                <h2 className="subjects-heading">
-                  {degree.toUpperCase()} Results ({searchResults.length})
-                </h2>
-                <button
-                  type="button"
-                  className="pill-btn"
-                  onClick={() => {
-                    setQuery('');
-                    setSearchOpen(false);
-                  }}
+            <Suspense
+              fallback={
+                <div
+                  className="panel-card"
+                  style={{ textAlign: 'center', padding: '32px', color: 'var(--ink-muted)' }}
                 >
-                  Clear
-                </button>
-              </div>
-              {searchResults.length === 0 ? (
-                <div className="panel-card">
-                  <p style={{ margin: 0, color: 'var(--ink-muted)' }}>No subjects matched “{query}”.</p>
+                  Loading workspace…
                 </div>
-              ) : (
-                renderGrid(searchResults, true)
-              )}
-            </section>
-          ) : (
+              }
+            >
+              {activeView === 'aptitude' && !selectedSubject ? (
+              <AptitudeHub onBack={goHome} />
+            ) : activeView === 'pyqs' && !selectedSubject ? (
+              <PyqHub
+                initialDegree={degree}
+                initialSemester={selectedSem}
+                onBack={() => {
+                  const p = window.location.pathname;
+                  const backDeg: DegreeKey = p.startsWith('/bba/') ? 'bba' : p.startsWith('/bca/') ? 'bca' : degree;
+                  setQuery('');
+                  setSearchOpen(false);
+                  navigate({ degree: backDeg, subjectId: null, view: 'home' });
+                }}
+              />
+            ) : activeView === 'flashcards' && !selectedSubject ? (
+              <FlashcardsHub
+                defaultDegree={degree}
+                defaultSemester={selectedSem}
+                onBack={goHome}
+                onOpenSubject={(sid) => {
+                  const sub =
+                    BCA_SUBJECTS.find((x) => x.id === sid) ??
+                    BBA_SUBJECTS.find((x) => x.id === sid);
+                  if (sub) openSubject(sub);
+                }}
+              />
+            ) : activeView === 'about' && !selectedSubject ? (
+              <AboutHub initialTab={aboutTab} onBack={goHome} />
+            ) : selectedSubject ? (
+              <SubjectWorkspace
+                subject={selectedSubject}
+                semesterRoman={
+                  activeSemesters.find((x) => x.sem === selectedSubject.semester)?.roman ??
+                  String(selectedSubject.semester)
+                }
+                activeTab={activeTab}
+                onTabChange={(tab) => navigate({ tab })}
+                onOpenExamPattern={openExamPatternGuide}
+                onBack={() =>
+                  navigate({
+                    degree,
+                    sem: selectedSubject.semester,
+                    subjectId: null,
+                    view: 'home',
+                  })
+                }
+              />
+            ) : query.trim() ? (
+              <section className="app-fade">
+                <div className="subjects-hero-bar">
+                  <h2 className="subjects-heading">
+                    {degree.toUpperCase()} Results ({searchResults.length})
+                  </h2>
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    onClick={() => {
+                      setQuery('');
+                      setSearchOpen(false);
+                    }}
+                  >
+                    Clear
+                  </button>
+                </div>
+                {searchResults.length === 0 ? (
+                  <div style={{ display: 'grid', gap: '16px' }}>
+                    <div className="panel-card">
+                      <p style={{ margin: '0 0 10px', color: 'var(--ink-muted)' }}>
+                        No {degree.toUpperCase()} subjects matched “{query}”. Try acronyms like{' '}
+                        <strong>DBMS</strong>, <strong>OS</strong>, <strong>SE</strong>,{' '}
+                        <strong>CN</strong>, <strong>IKS</strong>, or compact codes like{' '}
+                        <strong>BCA3002T</strong>.
+                      </p>
+                      <div className="recent-search-chips">
+                        {['DBMS', 'BCA3002T', 'OS', 'SE', 'CN', 'EVS'].map((suggestion) => (
+                          <button
+                            key={suggestion}
+                            type="button"
+                            className="pill-btn"
+                            onClick={() => onSearchChange(suggestion)}
+                          >
+                            {suggestion}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {otherDegreeMatches.length > 0 && (
+                      <div>
+                        <h3 className="subjects-heading" style={{ fontSize: '1rem', marginBottom: '10px' }}>
+                          Matches in {otherDegree.toUpperCase()} ({otherDegreeMatches.length})
+                        </h3>
+                        {renderGrid(otherDegreeMatches, true, otherDegree)}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  renderGrid(searchResults, true)
+                )}
+              </section>
+            ) : (
             <div className="app-fade home-view">
               {/* Mobile / Tablet compact controls */}
               <div className="mobile-home-controls mobile-only">
@@ -1053,7 +1198,8 @@ export function App() {
               )}
             </div>
           )}
-          </Suspense>
+            </Suspense>
+          </ChunkErrorBoundary>
         </main>
 
         <footer className="site-footer">
@@ -1064,6 +1210,9 @@ export function App() {
             </button>
             <button type="button" className="text-link-btn" onClick={() => { setAboutTab('overview'); goView('about'); }}>
               About &amp; NEP Guide
+            </button>
+            <button type="button" className="text-link-btn" onClick={() => { setAboutTab('privacy'); goView('about'); }}>
+              Privacy &amp; Data
             </button>
             <span>© 2026 Resence</span>
           </div>

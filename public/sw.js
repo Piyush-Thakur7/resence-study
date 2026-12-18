@@ -1,6 +1,6 @@
-const CACHE_NAME = 'resence-study-v8';
+const CACHE_NAME = 'resence-study-v10';
 const PDF_CACHE = 'resence-pdfs-v1';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const APP_SHELL = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 const OFFLINE_HTML = `<!doctype html>
 <html lang="en">
@@ -106,31 +106,44 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(PDF_CACHE).then(async (cache) => {
         const cached = await cache.match(request);
-        const netPromise = fetch(request)
-          .then((res) => {
-            if (res && res.status === 200) {
-              cache.put(request, res.clone());
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || netPromise;
+        if (cached) {
+          // Background refresh without risking an undefined Response
+          fetch(request)
+            .then((res) => {
+              if (res && res.status === 200) {
+                return cache.put(request, res.clone());
+              }
+            })
+            .catch(() => {});
+          return cached;
+        }
+        try {
+          const res = await fetch(request);
+          if (res && res.status === 200) {
+            void cache.put(request, res.clone());
+          }
+          return res;
+        } catch {
+          return new Response('PDF temporarily unavailable offline.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          });
+        }
       })
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ||
-        fetch(request).then((res) => {
-          if (res.ok && (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/'))) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(request, copy));
-          }
-          return res;
-        })
-    )
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((res) => {
+        if (res && res.ok && (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/'))) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(request, copy));
+        }
+        return res;
+      });
+    })
   );
 });
