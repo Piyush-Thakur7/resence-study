@@ -41,6 +41,7 @@ rules_version = '2';
 //   - clicks: int (required, integer in range 0..10000)
 //   - startedAt: timestamp | string (required, immutable, ISO 8601 if string)
 //   - lastActiveAt: timestamp | string (required, ISO 8601 if string)
+//   - site: string (optional, length 0..80)
 //
 // Collection: analytics_events
 // Document ID: {eventId} (immutable once created)
@@ -58,6 +59,7 @@ rules_version = '2';
 //   - isGuest: bool (required)
 //   - device: string (required, 'mobile', 'tablet', or 'desktop')
 //   - createdAt: timestamp | string (required, ISO 8601 if string)
+//   - site: string (optional, length 0..80)
 //
 // ===============================================================
 
@@ -209,7 +211,8 @@ service cloud.firestore {
           'pageViews',
           'clicks',
           'startedAt',
-          'lastActiveAt'
+          'lastActiveAt',
+          'site'
         ]) &&
         hasRequiredFields([
           'sessionId',
@@ -244,7 +247,8 @@ service cloud.firestore {
         data.clicks >= 0 &&
         data.clicks <= 10000 &&
         isValidTimestampOrDateString(data.startedAt) &&
-        isValidTimestampOrDateString(data.lastActiveAt);
+        isValidTimestampOrDateString(data.lastActiveAt) &&
+        isValidOptionalString('site', 0, 80);
     }
 
     function isValidAnalyticsEvent(data) {
@@ -261,7 +265,8 @@ service cloud.firestore {
           'userEmail',
           'isGuest',
           'device',
-          'createdAt'
+          'createdAt',
+          'site'
         ]) &&
         hasRequiredFields([
           'sessionId',
@@ -301,7 +306,8 @@ service cloud.firestore {
         data.isGuest is bool &&
         data.device is string &&
         data.device in ['mobile', 'tablet', 'desktop'] &&
-        isValidTimestampOrDateString(data.createdAt);
+        isValidTimestampOrDateString(data.createdAt) &&
+        isValidOptionalString('site', 0, 80);
     }
 
     // ===============================================================

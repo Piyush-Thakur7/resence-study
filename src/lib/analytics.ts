@@ -66,8 +66,11 @@ function randomId(len = 12): string {
 
 function getDeviceType(): DeviceType {
   if (typeof window === 'undefined') return 'desktop';
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+  if (/iPad|Tablet|PlayBook|Silk/i.test(ua)) return 'tablet';
+  if (/Mobi|Android|iPhone|iPod|Opera Mini|IEMobile/i.test(ua)) return 'mobile';
   const w = window.innerWidth || 1024;
-  if (w <= 640) return 'mobile';
+  if (w <= 768) return 'mobile';
   if (w <= 1024) return 'tablet';
   return 'desktop';
 }
@@ -168,10 +171,18 @@ async function flushAnalyticsWrite(
         : '/')
     ).slice(0, 200) || '/';
     const referrer = (typeof document !== 'undefined' ? document.referrer || '' : '').slice(0, 300);
+    const site = (
+      typeof window !== 'undefined' && window.location.hostname
+        ? window.location.hostname
+        : 'study.resence.in'
+    )
+      .toLowerCase()
+      .slice(0, 80);
 
     await Promise.all([
       setDoc(doc(db, 'analytics_sessions', sessionSnapshot.sessionId), {
         sessionId: sessionSnapshot.sessionId,
+        site,
         uid,
         userName,
         userEmail,
@@ -189,6 +200,7 @@ async function flushAnalyticsWrite(
       }),
       addDoc(collection(db, 'analytics_events'), {
         sessionId: sessionSnapshot.sessionId,
+        site,
         eventType,
         label: (details.label || eventType).slice(0, 160),
         subjectCode: (details.subjectCode || '').slice(0, 40),
