@@ -522,9 +522,10 @@ export function App() {
 
   if (!authReady || profileLoading) {
     return (
-      <div className="auth-shell">
-        <div className="auth-card" style={{ textAlign: 'center' }}>
-          <p style={{ margin: 0, color: 'var(--ink-muted)' }}>Loading Resence Study…</p>
+      <div className="rs-boot-overlay" role="status" aria-live="polite" aria-label="Restoring session">
+        <div className="rs-boot-inner">
+          <div className="rs-boot-label">Resence Study</div>
+          <div className="rs-boot-track" />
         </div>
       </div>
     );
@@ -534,6 +535,13 @@ export function App() {
     return (
       <LoginGate
         externalNotice={authNotice}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        onOpenPrivacy={() => {
+          setGuestMode(true);
+          setAboutTab('privacy');
+          navigate({ view: 'about', subjectId: null });
+        }}
         onGuestContinue={() => {
           setGuestMode(true);
           setAnalyticsActor({

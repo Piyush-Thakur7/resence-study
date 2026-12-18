@@ -199,7 +199,10 @@ export function PdfCanvasViewer({
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const trackedUrlRef = useRef<string | null>(null);
   const onPageProgressRef = useRef(onPageProgress);
-  onPageProgressRef.current = onPageProgress;
+
+  useEffect(() => {
+    onPageProgressRef.current = onPageProgress;
+  }, [onPageProgress]);
 
   const activeDoc = docs[selectedIdx] ?? docs[0];
   const docKey = activeDoc?.url || '';
