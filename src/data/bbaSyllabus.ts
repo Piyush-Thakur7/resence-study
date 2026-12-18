@@ -90,7 +90,16 @@ export const BBA_SUBJECTS: SubjectItem[] = [
     ['Discuss relevance of Kautilya’s Arthashastra in modern management.']),
   mkBba(1, 'BBA_VAC101', 'VAC101', 'Environmental Science and Sustainability', 'VAC', 2, '/syllabus/bba/BBA_VAC101_Syllabus.pdf',
     [{ unit: 'Ecology & Business Sustainability', topics: 'Ecosystems, Biodiversity conservation, EPA 1986, ESG & SDGs.' }],
-    ['Explain Sustainable Development Goals (SDGs) and corporate responsibility.']),
+    ['Explain Sustainable Development Goals (SDGs) and corporate responsibility.'],
+    {
+      theoryMarks: '100 Ext (Objective OMR · 50 × 2)',
+      modelPaperDocs: [
+        {
+          title: 'VAC101 Objective OMR MCQ Model Paper & Answer Key',
+          url: '/resources/bba/sem1/BBA_VAC101_Model_Paper_QB.pdf',
+        },
+      ],
+    }),
 
   // ================= SEM II =================
   mkBba(2, 'BBA_CC201', 'CC201', 'Human Behaviour and Organization', 'MJDSCC', 4, '/syllabus/bba/BBA_CC201_Syllabus.pdf',
@@ -110,7 +119,16 @@ export const BBA_SUBJECTS: SubjectItem[] = [
     ['Explain 4 cognitive biases affecting business decisions.']),
   mkBba(2, 'BBA_VAC201', 'VAC201', 'Indian Constitution', 'VAC', 2, '/syllabus/bba/BBA_VAC201_Syllabus.pdf',
     [{ unit: 'Constitution & Commerce', topics: 'Article 19(1)(g) Trade Freedom, Articles 301–307, Fiscal Federalism & GST Council.' }],
-    ['Explain Article 19(1)(g) and Fiscal Federalism in India.']),
+    ['Explain Article 19(1)(g) and Fiscal Federalism in India.'],
+    {
+      theoryMarks: '100 Ext (Objective OMR · 50 × 2)',
+      modelPaperDocs: [
+        {
+          title: 'VAC201 Objective OMR MCQ Model Paper & Answer Key',
+          url: '/resources/bba/sem2/BBA_VAC201_Model_Paper_QB.pdf',
+        },
+      ],
+    }),
   mkBba(2, 'BBA_AEC201', 'AEC201', 'Business Communication-II', 'AEC', 2, '/syllabus/bba/BBA_AEC201_Syllabus.pdf',
     [{ unit: 'Corporate Writing & Interviews', topics: 'Circulars, Agenda, Memo, Business Reports, CV/Resume & Interview skills.' }],
     ['Draft a Meeting Agenda, Minutes, and a Business Report.']),

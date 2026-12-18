@@ -342,11 +342,17 @@ const RAW_SUBJECTS: SubjectItem[] = [
     title: 'Environmental Science and Sustainability',
     courseType: 'VAC-I',
     credits: 2,
-    theoryMarks: '100 Ext (Objective/Theory)',
+    theoryMarks: '100 Ext (Objective OMR · 50 × 2)',
     syllabusPdf: '/syllabus/BCA1006T_Syllabus.pdf',
     semester: 1,
     category: 'core',
     videos: [],
+    modelPaperDocs: [
+      {
+        title: 'BCA 1006T Objective OMR MCQ Model Paper & Answer Key',
+        url: '/resources/sem1/BCA1006T_Model_Paper_QB.pdf',
+      },
+    ],
     youtubeSearchQuery: 'Environmental Science Sustainability Water Air EPA Act 1986 SDG India',
     unitNotes: [
       {
@@ -366,8 +372,14 @@ const RAW_SUBJECTS: SubjectItem[] = [
         topics: 'Types of environmental pollution (air, water, noise, soil, marine) and their impacts on businesses and communities. Causes of pollution: global climate change, ozone layer depletion, greenhouse effect, acid rain, with focus on pollution episodes in India. Importance of adopting cleaner technologies; Solid waste management; Natural and man-made disasters, their management, and role of businesses in mitigating disaster impacts.',
       },
     ],
-    examTips: ['Remember exact years of Environmental Acts (1974, 1981, 1986) for short 3-mark questions.'],
-    expectedQuestions: ['Explain the Environment (Protection) Act 1986 and India’s National Action Plan on Climate Change.'],
+    examTips: [
+      'Remember exact years of Environmental Acts (1974 Water, 1980 Forest, 1981 Air, 1986 EPA, 1987 Montreal Protocol) for quick OMR MCQs.',
+      'Revise Lindeman 10% law, BOD vs Dissolved Oxygen, Acid Rain pH (< 5.6), and India’s 8 NAPCC Missions.',
+    ],
+    expectedQuestions: [
+      'OMR MCQ Focus: Conservation (In-situ vs Ex-situ), Ramsar Wetlands, Ecological Pyramids & Biodiversity Hotspots.',
+      'OMR MCQ Focus: Environmental Legislation, SDGs, Ozone Depletion, Greenhouse Gases (GWP) & Solid Waste 3R.',
+    ],
   },
 
   // ================= SEMESTER II =================
@@ -536,17 +548,29 @@ const RAW_SUBJECTS: SubjectItem[] = [
     title: 'Indian Constitution',
     courseType: 'VAC-II',
     credits: 2,
-    theoryMarks: '75 Ext + 25 Int',
+    theoryMarks: '100 Ext (Objective OMR · 50 × 2)',
     syllabusPdf: '/syllabus/BCA2006T_Syllabus.pdf',
     semester: 2,
     category: 'core',
     videos: [],
+    modelPaperDocs: [
+      {
+        title: 'BCA 2006T Objective OMR MCQ Model Paper & Answer Key',
+        url: '/resources/sem2/BCA2006T_Model_Paper_QB.pdf',
+      },
+    ],
     youtubeSearchQuery: 'Indian Constitution Fundamental Rights DPSP Preamble Supreme Court Cases',
     unitNotes: [
       { unit: 'Constitutional Framework', topics: 'Preamble, Fundamental Rights (Articles 12–35), DPSP, Fundamental Duties, Parliament & Judiciary, landmark cases.' },
     ],
-    examTips: ['Cite Article numbers and landmark Supreme Court cases (e.g., Kesavananda Bharati, Maneka Gandhi) for 15-mark answers.'],
-    expectedQuestions: ['Discuss Fundamental Rights vs Directive Principles of State Policy (DPSP).'],
+    examTips: [
+      'Focus on Key Articles (14–32, 40, 44, 51A, 74, 76, 110, 280, 301, 324, 352/356/360, 368) and Amendments (42nd, 44th, 61st, 73rd/74th, 86th, 101st) for OMR MCQs.',
+      'Revise Writs (Mandamus, Quo Warranto, Habeas Corpus), Borrowed Features, and Union–State Lists (Seventh Schedule).',
+    ],
+    expectedQuestions: [
+      'OMR MCQ Focus: Fundamental Rights vs DPSP (Part III vs Part IV), Writs under Art. 32/226 & Schedules.',
+      'OMR MCQ Focus: President/Parliament Powers, Money Bill, Emergency Provisions & Fiscal Federalism (Finance Commission, GST Council).',
+    ],
   },
 
   // ================= SEMESTER III =================

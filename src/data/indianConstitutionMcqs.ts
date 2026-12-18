@@ -135,6 +135,19 @@ export const INDIAN_CONSTITUTION_MCQS: MockQuestion[] = [
     correctIndex: 1,
     explanation: 'Reflecting single citizenship, Article 9 provides that no person shall be a citizen of India if they voluntarily acquire the citizenship of any foreign State.',
   },
+  {
+    id: 'ic-u1-12',
+    unit: 'Unit I',
+    question: 'Which Constitutional Amendment Act inserted the words "Socialist", "Secular", and "Integrity" into the Preamble of India?',
+    options: [
+      '24th Amendment Act, 1971',
+      '42nd Amendment Act, 1976',
+      '44th Amendment Act, 1978',
+      '73rd Amendment Act, 1992',
+    ],
+    correctIndex: 1,
+    explanation: 'The 42nd Constitutional Amendment Act, 1976 added "Socialist", "Secular", and "Integrity" to the Preamble—the only amendment ever made to the Preamble.',
+  },
 
   // Unit II: Fundamental Rights (Articles 12–35), Writs, DPSP (36–51), and Fundamental Duties (51A)
   {
@@ -254,6 +267,14 @@ export const INDIAN_CONSTITUTION_MCQS: MockQuestion[] = [
     ],
     correctIndex: 1,
     explanation: 'Originally 10 duties were added in 1976; the 86th Amendment (2002) added Article 51A(k) requiring parents/guardians to provide education opportunities to children aged 6–14.',
+  },
+  {
+    id: 'ic-u2-12',
+    unit: 'Unit II',
+    question: 'Which Article under the Directive Principles of State Policy directs the State to organize Village Panchayats as units of self-government?',
+    options: ['Article 39A', 'Article 40', 'Article 48A', 'Article 50'],
+    correctIndex: 1,
+    explanation: 'Article 40 (a Gandhian DPSP principle) directs the State to organize village panchayats and endow them with powers and authority necessary for self-government.',
   },
 
   // Unit III: Union & State Executive, Parliament, Judiciary, and Emergency Provisions
@@ -376,6 +397,40 @@ export const INDIAN_CONSTITUTION_MCQS: MockQuestion[] = [
     ],
     correctIndex: 1,
     explanation: 'Article 359 prohibits suspension of enforcement of Article 20 (protection in respect of conviction for offences) and Article 21 (right to life and personal liberty).',
+  },
+  {
+    id: 'ic-u3-11',
+    unit: 'Unit III',
+    question: 'Under Article 76, who serves as the highest law officer of the Government of India with right of audience in all courts?',
+    options: [
+      'Chief Justice of India',
+      'Solicitor General of India',
+      'Attorney General for India',
+      'Union Law Secretary',
+    ],
+    correctIndex: 2,
+    explanation: 'Article 76 establishes the Attorney General for India (appointed by the President) as the Union Government’s chief legal advisor with right of audience in all courts.',
+  },
+  {
+    id: 'ic-u3-12',
+    unit: 'Unit III',
+    question: 'Which Article vests the superintendence, direction, and control of elections to Parliament and State Legislatures in an independent Election Commission?',
+    options: ['Article 280', 'Article 315', 'Article 324', 'Article 352'],
+    correctIndex: 2,
+    explanation: 'Article 324 establishes the independent Election Commission of India to conduct free and fair elections to Parliament, State Legislatures, President, and Vice-President.',
+  },
+  {
+    id: 'ic-u3-13',
+    unit: 'Unit III',
+    question: 'Which Schedule of the Indian Constitution contains the Anti-Defection Law regarding disqualification of MPs and MLAs?',
+    options: [
+      'Eighth Schedule',
+      'Ninth Schedule',
+      'Tenth Schedule',
+      'Twelfth Schedule',
+    ],
+    correctIndex: 2,
+    explanation: 'Inserted by the 52nd Constitutional Amendment Act, 1985, the Tenth Schedule lays down provisions for disqualification on grounds of political defection.',
   },
 
   // Unit IV: Trade Freedom, Inter-State Commerce (301–307), Fiscal Federalism, Finance Commission & GST
@@ -503,5 +558,44 @@ export const INDIAN_CONSTITUTION_MCQS: MockQuestion[] = [
     ],
     correctIndex: 1,
     explanation: 'Article 279A(9) gives the Central Government 1/3rd weightage, all States together 2/3rd weightage, and requires at least a 3/4th weighted majority of members present and voting.',
+  },
+  {
+    id: 'ic-u4-11',
+    unit: 'Unit IV',
+    question: 'Under the 73rd and 74th Constitutional Amendment Acts (1992), what minimum proportion of seats is reserved for women in Panchayats and Municipalities?',
+    options: [
+      'One-fourth (25%)',
+      'One-third (1/3rd)',
+      'One-fifth (20%)',
+      'One-tenth (10%)',
+    ],
+    correctIndex: 1,
+    explanation: 'Articles 243D (Panchayats) and 243T (Municipalities) mandate not less than one-third reservation of total seats (and chairperson offices) for women.',
+  },
+  {
+    id: 'ic-u4-12',
+    unit: 'Unit IV',
+    question: 'Which Constitutional Amendment Act reduced the minimum voting age in India from 21 years to 18 years under Article 326?',
+    options: [
+      '42nd Amendment Act, 1976',
+      '52nd Amendment Act, 1985',
+      '61st Amendment Act, 1988',
+      '86th Amendment Act, 2002',
+    ],
+    correctIndex: 2,
+    explanation: 'The 61st Constitutional Amendment Act, 1988 (effective March 1989) amended Article 326 to lower the voting age for Lok Sabha and Assembly elections from 21 to 18.',
+  },
+  {
+    id: 'ic-u4-13',
+    unit: 'Unit IV',
+    question: 'Under Article 368, amending most substantive or federal provisions of the Constitution requires which type of Parliamentary majority?',
+    options: [
+      'Simple majority of members present only',
+      'Special majority (majority of total House membership and two-thirds of members present and voting)',
+      'Executive order of the Prime Minister',
+      'Unanimous approval of all Municipal Councils',
+    ],
+    correctIndex: 1,
+    explanation: 'Article 368 requires a special majority in each House separately (absolute majority of total strength + two-thirds present and voting), plus ratification by half the States for federal clauses.',
   },
 ];

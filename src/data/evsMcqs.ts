@@ -287,6 +287,19 @@ export const EVS_MCQS: McqQuestion[] = [
     correctIndex: 1,
     explanation: 'The Nilgiri Biosphere Reserve in the Western Ghats was designated in 1986 as India’s first Biosphere Reserve.',
   },
+  {
+    id: 'evs-u2-12',
+    unit: 'Unit II',
+    question: 'The Ramsar Convention (1971) is an international treaty dedicated to the conservation and wise use of which ecosystems?',
+    options: [
+      'Alpine glaciers',
+      'Wetlands',
+      'Deep-sea hydrothermal vents',
+      'Tropical deserts',
+    ],
+    correctIndex: 1,
+    explanation: 'Signed in Ramsar, Iran (1971), the Ramsar Convention promotes global conservation and sustainable use of wetlands.',
+  },
 
   // Unit III: Social Issues, Legislation, and Practical Applications
   {
@@ -406,6 +419,27 @@ export const EVS_MCQS: McqQuestion[] = [
     ],
     correctIndex: 0,
     explanation: 'Improved sanitation, food supply, and medicine lower mortality first while fertility remains high, producing rapid population growth in Stage 2.',
+  },
+  {
+    id: 'evs-u3-12',
+    unit: 'Unit III',
+    question: 'Under India’s Forest (Conservation) Act, 1980, prior approval of which authority is mandatory before diverting forest land for non-forest use?',
+    options: [
+      'Municipal Corporation',
+      'Village Panchayat',
+      'Central Government',
+      'District Collector alone',
+    ],
+    correctIndex: 2,
+    explanation: 'The Forest (Conservation) Act, 1980 requires prior Central Government approval before de-reserving forests or diverting forest land for non-forest purposes.',
+  },
+  {
+    id: 'evs-u3-13',
+    unit: 'Unit III',
+    question: 'Under India’s Panchamrit climate commitments (COP26), what target year has India declared for achieving Net-Zero carbon emissions?',
+    options: ['2035', '2050', '2070', '2100'],
+    correctIndex: 2,
+    explanation: 'India committed to reaching 500 GW of non-fossil energy capacity by 2030 and achieving Net-Zero emissions by 2070 under the Panchamrit pledge.',
   },
 
   // Unit IV: Environmental Pollution, Waste Management, and Sustainable Development
@@ -541,5 +575,31 @@ export const EVS_MCQS: McqQuestion[] = [
     ],
     correctIndex: 1,
     explanation: 'The Disaster Management Act, 2005 establishes the NDMA with the Prime Minister of India as its ex-officio Chairperson.',
+  },
+  {
+    id: 'evs-u4-12',
+    unit: 'Unit IV',
+    question: 'Which phenomenon causes excessive algal blooms and oxygen depletion in lakes due to agricultural runoff rich in nitrates and phosphates?',
+    options: [
+      'Biomagnification',
+      'Eutrophication',
+      'Thermal inversion',
+      'Desertification',
+    ],
+    correctIndex: 1,
+    explanation: 'Nutrient enrichment (nitrates/phosphates) stimulates dense algal blooms whose subsequent bacterial decay depletes dissolved oxygen (eutrophication).',
+  },
+  {
+    id: 'evs-u4-13',
+    unit: 'Unit IV',
+    question: 'Photochemical smog in urban cities is formed primarily by sunlight-driven reactions between:',
+    options: [
+      'Nitrogen oxides (NOₓ) and volatile organic compounds (VOCs)',
+      'Helium and argon gases',
+      'Pure water vapour and limestone dust',
+      'Carbon monoxide and dissolved oxygen in rivers',
+    ],
+    correctIndex: 0,
+    explanation: 'Solar UV radiation triggers reactions between vehicle/industrial NOₓ and VOCs, generating tropospheric ozone (O₃), PAN, and photochemical smog.',
   },
 ];

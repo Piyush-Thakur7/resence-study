@@ -4,7 +4,7 @@ import { INDIAN_CONSTITUTION_MCQS } from '../data/indianConstitutionMcqs';
 
 export type ExamFormat = 'theory-75' | 'objective-mcq' | 'practical-project';
 
-const OBJECTIVE_SUBJECT_IDS = new Set(['bca-1006t', 'bba-vac101', 'bba-vac201']);
+const OBJECTIVE_SUBJECT_IDS = new Set(['bca-1006t', 'bca-2006t', 'bba-vac101', 'bba-vac201']);
 
 export function getExamFormat(subject: Pick<SubjectItem, 'id' | 'code' | 'theoryMarks'>): ExamFormat {
   if (OBJECTIVE_SUBJECT_IDS.has(subject.id)) {
@@ -26,7 +26,7 @@ export function getObjectiveMockBank(subjectId: string): MockQuestion[] | null {
   if (subjectId === 'bca-1006t' || subjectId === 'bba-vac101') {
     return SEM1_MOCKS['bca-1006t'] ?? null;
   }
-  if (subjectId === 'bba-vac201') {
+  if (subjectId === 'bca-2006t' || subjectId === 'bba-vac201') {
     return INDIAN_CONSTITUTION_MCQS;
   }
   return null;
