@@ -12,6 +12,7 @@ rules_version = '2';
 //   - uid: string (required, immutable, must equal {userId} and request.auth.uid)
 //   - displayName: string (required, non-empty, max 80 chars)
 //   - email: string | null (optional, max 254 chars, valid email format or empty)
+//   - emailLower: string (optional, max 254 chars, normalized lowercase email)
 //   - photoURL: string | null (optional, max 2048 chars, http:// or https:// URL)
 //   - degree: string (optional, must be 'bca' or 'bba')
 //   - semester: int (optional, integer in range 1..8)
@@ -61,6 +62,22 @@ rules_version = '2';
 //   - createdAt: timestamp | string (required, ISO 8601 if string)
 //   - site: string (optional, length 0..80)
 //
+// Collection: blocked_emails
+// Document ID: {emailKey} (normalized lowercase email, length 3..254)
+// Fields:
+//   - email: string (required, length 3..254, email.lower() must equal {emailKey})
+//   - reason: string (optional, length 0..200)
+//   - blockedAt: timestamp | string (required, ISO 8601 if string)
+//   - blockedBy: string (optional, length 0..254)
+//
+// Collection: email_index
+// Document ID: {emailKey} (normalized lowercase email, length 3..254)
+// Fields:
+//   - email: string (required, length 3..254, email.lower() must equal {emailKey})
+//   - primaryUid: string (required, length 1..128, must equal request.auth.uid on create)
+//   - provider: string (optional, length 0..40)
+//   - createdAt: timestamp | string (required, ISO 8601 if string)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -88,6 +105,24 @@ service cloud.firestore {
     // Check if the authenticated user owns the document path
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if the authenticated user's email is in the blocked_emails collection
+    function isEmailBlocked() {
+      return isAuthenticated() &&
+        'email' in request.auth.token &&
+        request.auth.token.email != null &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/blocked_emails/$(request.auth.token.email.lower()));
+    }
+
+    // Check if the authenticated user's token email matches a normalized emailKey
+    function isTokenEmail(emailKey) {
+      return isAuthenticated() &&
+        'email' in request.auth.token &&
+        request.auth.token.email != null &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == emailKey;
     }
 
     // Verify UID hasn't been tampered with on create
@@ -167,6 +202,7 @@ service cloud.firestore {
           'uid',
           'displayName',
           'email',
+          'emailLower',
           'photoURL',
           'degree',
           'semester',
@@ -183,6 +219,7 @@ service cloud.firestore {
         data.uid == userId &&
         validStringLength('displayName', 1, 80) &&
         (!('email' in data) || data.email == null || data.email == '' || isValidEmail(data.email)) &&
+        isValidOptionalString('emailLower', 0, 254) &&
         (!('photoURL' in data) || data.photoURL == null || data.photoURL == '' || isValidUrl(data.photoURL)) &&
         (!('degree' in data) || data.degree in ['bca', 'bba']) &&
         (!('semester' in data) || (data.semester is int && data.semester >= 1 && data.semester <= 8)) &&
@@ -310,21 +347,67 @@ service cloud.firestore {
         isValidOptionalString('site', 0, 80);
     }
 
+    function isValidBlockedEmail(data, emailKey) {
+      return hasOnlyAllowedFields(['email', 'reason', 'blockedAt', 'blockedBy']) &&
+        hasRequiredFields(['email', 'blockedAt']) &&
+        validStringLength('email', 3, 254) &&
+        data.email.lower() == emailKey &&
+        isValidOptionalString('reason', 0, 200) &&
+        isValidOptionalString('blockedBy', 0, 254) &&
+        isValidTimestampOrDateString(data.blockedAt);
+    }
+
+    function isValidEmailIndex(data, emailKey) {
+      return hasOnlyAllowedFields(['email', 'primaryUid', 'provider', 'createdAt']) &&
+        hasRequiredFields(['email', 'primaryUid', 'createdAt']) &&
+        validStringLength('email', 3, 254) &&
+        data.email.lower() == emailKey &&
+        validStringLength('primaryUid', 1, 128) &&
+        isValidOptionalString('provider', 0, 40) &&
+        isValidTimestampOrDateString(data.createdAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
-    // User profile documents: owner access for reads/writes, plus admin read access
+    // User profile documents: owner access for reads/writes (unless email is blocked), plus admin read/delete access
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId) &&
+        !isEmailBlocked() &&
         uidUnchanged() &&
         isValidUserProfile(request.resource.data, userId);
       allow update: if isOwner(userId) &&
+        !isEmailBlocked() &&
         uidNotModified() &&
         isValidUserProfile(request.resource.data, userId) &&
         (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
-      allow delete: if isOwner(userId);
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Blocked email registry: admin-managed blocklist; users may only read their own email entry
+    match /blocked_emails/{emailKey} {
+      allow list, delete: if isAdmin();
+      allow get: if isAdmin() || isTokenEmail(emailKey);
+      allow create, update: if isAdmin() &&
+        isValidBlockedEmail(request.resource.data, emailKey);
+    }
+
+    // Email uniqueness index: prevents duplicate accounts across OAuth providers for the same email
+    match /email_index/{emailKey} {
+      allow list: if isAdmin();
+      allow get: if isAdmin() || isTokenEmail(emailKey);
+      allow create: if !isEmailBlocked() &&
+        isTokenEmail(emailKey) &&
+        isValidEmailIndex(request.resource.data, emailKey) &&
+        request.resource.data.primaryUid == request.auth.uid;
+      allow update: if isAdmin() &&
+        isValidEmailIndex(request.resource.data, emailKey);
+      allow delete: if isAdmin() ||
+        (isAuthenticated() &&
+         resource != null &&
+         resource.data.primaryUid == request.auth.uid);
     }
 
     // Analytics session tracking: admin-only read/delete, strictly validated guest/user writes

@@ -1,5 +1,6 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
+  deleteUser,
   getAuth,
   GithubAuthProvider,
   GoogleAuthProvider,
@@ -45,6 +46,7 @@ export interface UserProfile {
   uid: string;
   displayName: string;
   email: string;
+  emailLower?: string;
   photoURL: string;
   degree: DegreeKey;
   semester: number;
@@ -81,6 +83,103 @@ export async function signOutUser() {
   await signOut(auth);
 }
 
+export function getCurrentAuthUser(): User | null {
+  return auth?.currentUser ?? null;
+}
+
+export async function checkAccountAccessStatus(
+  user: User
+): Promise<{ ok: true } | { ok: false; reason: 'blocked' | 'duplicate'; message: string }> {
+  const emailLower = (user.email || '').trim().toLowerCase();
+  if (!emailLower) return { ok: true };
+  const firestore = await getFirestoreDb();
+  if (!firestore) return { ok: true };
+
+  try {
+    const { doc, getDoc } = await import('firebase/firestore');
+
+    // 1. Check founder blocklist first
+    const blockedSnap = await getDoc(doc(firestore, 'blocked_emails', emailLower));
+    if (blockedSnap.exists()) {
+      const reason = String((blockedSnap.data() as { reason?: string }).reason || '').trim();
+      return {
+        ok: false,
+        reason: 'blocked',
+        message: reason
+          ? `This email is restricted from accessing Resence Study (${reason}).`
+          : 'This email address has been restricted from signing in to Resence Study.',
+      };
+    }
+
+    // 2. Enforce 1 email = 1 primary UID (prevents duplicate Google + GitHub accounts)
+    const idxSnap = await getDoc(doc(firestore, 'email_index', emailLower));
+    if (idxSnap.exists()) {
+      const idxData = idxSnap.data() as { primaryUid?: string; provider?: string };
+      if (idxData.primaryUid && idxData.primaryUid !== user.uid) {
+        const prov = idxData.provider ? `via ${idxData.provider}` : 'with your original login method';
+        return {
+          ok: false,
+          reason: 'duplicate',
+          message: `An account for ${emailLower} already exists ${prov}. Please sign in with that same provider to keep your profile unified.`,
+        };
+      }
+    }
+  } catch {
+    // Non-blocking fallback on transient network hiccup
+  }
+  return { ok: true };
+}
+
+export async function deleteCurrentUserAccount(): Promise<void> {
+  const currentUser = auth?.currentUser ?? null;
+  const firestore = await getFirestoreDb();
+  if (currentUser && firestore) {
+    const { deleteDoc, doc, getDoc } = await import('firebase/firestore');
+    const emailLower = (currentUser.email || '').trim().toLowerCase();
+    try {
+      await deleteDoc(doc(firestore, 'users', currentUser.uid));
+    } catch {
+      // Ignore if doc already absent
+    }
+    if (emailLower) {
+      try {
+        const idxRef = doc(firestore, 'email_index', emailLower);
+        const idxSnap = await getDoc(idxRef);
+        if (idxSnap.exists() && (idxSnap.data() as { primaryUid?: string }).primaryUid === currentUser.uid) {
+          await deleteDoc(idxRef);
+        }
+      } catch {
+        // Ignore if index absent or belongs to another UID
+      }
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    for (const k of [
+      'resence_has_session',
+      'resence_study_progress_v1',
+      'resence_recent_subjects_v1',
+      'resence_pdf_reader_v1',
+      'resence_exam_rescue_done_v1',
+      'resence_recent_searches_v1',
+    ]) {
+      try {
+        window.localStorage.removeItem(k);
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  if (currentUser) {
+    try {
+      await deleteUser(currentUser);
+    } catch {
+      if (auth) await signOut(auth);
+    }
+  }
+}
+
 export function subscribeToAuth(cb: (user: User | null) => void) {
   if (!auth) {
     cb(null);
@@ -104,10 +203,13 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
   const { doc, setDoc } = await import('firebase/firestore');
   const cleanName = profile.displayName.trim().slice(0, 80) || 'Student';
   const now = new Date().toISOString();
+  const cleanEmail = profile.email.trim().slice(0, 120);
+  const emailLower = cleanEmail.toLowerCase();
   const payload: UserProfile = {
     uid: profile.uid,
     displayName: cleanName,
-    email: profile.email.slice(0, 120),
+    email: cleanEmail,
+    ...(emailLower ? { emailLower } : {}),
     photoURL: profile.photoURL.slice(0, 300),
     degree: profile.degree === 'bba' ? 'bba' : 'bca',
     semester: Math.min(8, Math.max(1, Math.floor(profile.semester))),
@@ -120,6 +222,26 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
     loginCount: Math.max(1, profile.loginCount ?? 1),
   };
   await setDoc(doc(firestore, 'users', profile.uid), payload);
+
+  if (emailLower) {
+    try {
+      const { getDoc } = await import('firebase/firestore');
+      const idxRef = doc(firestore, 'email_index', emailLower);
+      const idxSnap = await getDoc(idxRef);
+      if (!idxSnap.exists()) {
+        const provId = auth?.currentUser?.providerData?.[0]?.providerId || 'oauth';
+        const provider = provId.includes('google') ? 'Google' : provId.includes('github') ? 'GitHub' : provId;
+        await setDoc(idxRef, {
+          email: emailLower,
+          primaryUid: profile.uid,
+          provider,
+          createdAt: now,
+        });
+      }
+    } catch {
+      // Index write best-effort; blocked/duplicate checks also guard writes
+    }
+  }
 }
 
 export async function touchUserLogin(user: User): Promise<void> {

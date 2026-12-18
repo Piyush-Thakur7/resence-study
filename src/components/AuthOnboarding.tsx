@@ -15,6 +15,7 @@ import {
   saveUserProfile,
   signInWithGithub,
   signInWithGoogle,
+  signOutUser,
   type DegreeKey,
   type UserProfile,
 } from '../lib/firebase';
@@ -23,9 +24,10 @@ import { BBA_SPECIALIZATION_LABELS } from '../data/bbaSyllabus';
 
 interface LoginGateProps {
   onGuestContinue: () => void;
+  externalNotice?: string | null;
 }
 
-export function LoginGate({ onGuestContinue }: LoginGateProps) {
+export function LoginGate({ onGuestContinue, externalNotice }: LoginGateProps) {
   const [busy, setBusy] = useState<'google' | 'github' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -211,7 +213,7 @@ export function LoginGate({ onGuestContinue }: LoginGateProps) {
               </button>
             </div>
 
-            {error && <p className="auth-error">{error}</p>}
+            {(error || externalNotice) && <p className="auth-error">{error || externalNotice}</p>}
 
             <div className="auth-footer">
               <span className="auth-sec-tag">
@@ -445,15 +447,26 @@ export function ProfileSetup({
 
         {error && <p className="auth-error">{error}</p>}
 
-        <div style={{ display: 'flex', gap: '10px', marginTop: '18px', justifyContent: 'flex-end' }}>
-          {onCancel && (
-            <button type="button" className="pill-btn" onClick={onCancel}>
-              Cancel
-            </button>
-          )}
-          <button type="submit" className="download-syllabus-btn" disabled={saving}>
-            {saving ? 'Saving…' : 'Save & Open Dashboard'}
+        <div style={{ display: 'flex', gap: '10px', marginTop: '18px', justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="pill-btn"
+            style={{ color: 'var(--danger, #dc2626)' }}
+            disabled={saving}
+            onClick={() => void signOutUser()}
+          >
+            Sign Out
           </button>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            {onCancel && (
+              <button type="button" className="pill-btn" onClick={onCancel}>
+                Cancel
+              </button>
+            )}
+            <button type="submit" className="download-syllabus-btn" disabled={saving}>
+              {saving ? 'Saving…' : 'Save & Open Dashboard'}
+            </button>
+          </div>
         </div>
       </form>
     </div>

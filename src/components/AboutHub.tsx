@@ -1,7 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Award, BookOpen, CheckSquare, Compass, ExternalLink, FileText, GraduationCap, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  Award,
+  BookOpen,
+  CheckSquare,
+  Compass,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  LogOut,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from 'lucide-react';
+import { deleteCurrentUserAccount, getCurrentAuthUser, signOutUser } from '../lib/firebase';
 
-export type AboutSubTab = 'overview' | 'nep' | 'exam-pattern';
+export type AboutSubTab = 'overview' | 'nep' | 'exam-pattern' | 'privacy';
 
 interface AboutHubProps {
   initialTab?: AboutSubTab;
@@ -56,10 +70,35 @@ const CONTRIBUTORS = [
 
 export function AboutHub({ initialTab = 'overview', onBack }: AboutHubProps) {
   const [subTab, setSubTab] = useState<AboutSubTab>(initialTab);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
+  const currentUser = getCurrentAuthUser();
 
   useEffect(() => {
     setSubTab(initialTab);
   }, [initialTab]);
+
+  const handleDeleteData = async () => {
+    setDeleting(true);
+    setDeleteMsg(null);
+    try {
+      await deleteCurrentUserAccount();
+      setConfirmDelete(false);
+      setDeleteMsg(
+        currentUser
+          ? 'Your cloud profile and local study data have been deleted. Signing in again will start fresh.'
+          : 'Your local study progress, bookmarks, and recent searches on this browser have been cleared.'
+      );
+      window.setTimeout(() => {
+        window.location.href = '/';
+      }, 1200);
+    } catch (err) {
+      setDeleteMsg(err instanceof Error ? err.message : 'Unable to clear account right now.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <section className="workspace app-fade">
@@ -106,6 +145,15 @@ export function AboutHub({ initialTab = 'overview', onBack }: AboutHubProps) {
           onClick={() => setSubTab('nep')}
         >
           <GraduationCap size={15} /> 4-Year NEP Roadmap
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'privacy'}
+          className={`tab-btn ${subTab === 'privacy' ? 'active' : ''}`}
+          onClick={() => setSubTab('privacy')}
+        >
+          <ShieldCheck size={15} /> Privacy &amp; Data
         </button>
       </div>
 
@@ -241,6 +289,102 @@ export function AboutHub({ initialTab = 'overview', onBack }: AboutHubProps) {
                 <p>{m.detail}</p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {subTab === 'privacy' && (
+        <div className="about-grid">
+          <div className="panel-card">
+            <div className="card-head-inline">
+              <ShieldCheck size={18} />
+              <h3>Privacy Policy &amp; Transparency</h3>
+            </div>
+            <div className="units-list" style={{ marginTop: '12px' }}>
+              <div className="unit-box">
+                <h4>1. Information We Collect</h4>
+                <p>
+                  If you browse as a Guest, no email or account credentials are required. If you sign in with Google or GitHub, we store only your name, email address, degree/semester selection, and login count to remember your academic dashboard across devices.
+                </p>
+              </div>
+              <div className="unit-box">
+                <h4>2. Local Browser Storage</h4>
+                <p>
+                  Your reading progress, PDF bookmarks, last-read page, flashcards mastery, Exam Rescue checkboxes, and recent searches are saved directly in your browser’s localStorage so repeat loads work even on slow mobile networks.
+                </p>
+              </div>
+              <div className="unit-box">
+                <h4>3. Aggregated Portal Telemetry</h4>
+                <p>
+                  Resence Study logs basic page views, subject opens, PDF/video opens, and device type (mobile/desktop) to improve high-demand study resources and fix broken pages. We never sell student data or show third-party ad trackers.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="panel-card">
+            <div className="card-head-inline">
+              <Trash2 size={18} />
+              <h3>Your Data Control &amp; Account Deletion</h3>
+            </div>
+            <p className="section-sub-copy" style={{ marginTop: '10px' }}>
+              {currentUser
+                ? `Signed in as ${currentUser.email || currentUser.displayName || 'Student'}. Deleting your data permanently removes your Firestore profile and resets your study progress on this device.`
+                : 'You are currently browsing as a Guest. You can clear all locally saved study progress, bookmarks, and history on this device anytime.'}
+            </p>
+
+            {deleteMsg && (
+              <div className="auth-notice" style={{ marginTop: '12px' }}>
+                {deleteMsg}
+              </div>
+            )}
+
+            {!confirmDelete ? (
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '14px' }}>
+                {currentUser && (
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    onClick={() => void signOutUser()}
+                  >
+                    <LogOut size={14} /> Sign Out
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="danger-btn"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 size={15} />
+                  {currentUser ? 'Delete My Account & Data' : 'Clear Local Study Data'}
+                </button>
+              </div>
+            ) : (
+              <div className="unit-box" style={{ marginTop: '14px', borderColor: 'rgba(220, 38, 38, 0.45)' }}>
+                <h4>Confirm Permanent Deletion?</h4>
+                <p style={{ marginBottom: '12px' }}>
+                  This deletes your profile record and local study progress immediately. If you sign in again later, your account starts cleanly as a new student.
+                </p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="danger-btn"
+                    disabled={deleting}
+                    onClick={() => void handleDeleteData()}
+                  >
+                    <Trash2 size={14} /> {deleting ? 'Deleting…' : 'Yes, Delete Everything'}
+                  </button>
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    disabled={deleting}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

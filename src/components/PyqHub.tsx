@@ -3,11 +3,14 @@ import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
+  Check,
   ChevronRight,
+  Copy,
   Eye,
   FileArchive,
   FileText,
   Search,
+  Share2,
   X,
 } from 'lucide-react';
 import type { DegreeKey } from '../lib/firebase';
@@ -28,14 +31,108 @@ interface PyqHubProps {
   onBack: () => void;
 }
 
+function readInitialPyqFilters(fallbackDegree: DegreeKey, fallbackSem: number) {
+  if (typeof window === 'undefined') {
+    return {
+      degree: fallbackDegree,
+      semester: fallbackSem,
+      subjectId: 'ALL',
+      paperTab: 'model-paper' as PaperTypeKey,
+      year: 'ALL',
+      search: '',
+      paperId: '',
+    };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const parts = window.location.pathname.replace(/\/+$/, '').split('/').filter(Boolean);
+  const pathDeg = parts[0] === 'bba' || parts[0] === 'bca' ? (parts[0] as DegreeKey) : null;
+  const pathSem = parts[1] === 'sem' && parts[2] ? Number(parts[2]) : NaN;
+
+  const qDeg = params.get('deg');
+  const degree: DegreeKey =
+    qDeg === 'bba' || qDeg === 'bca' ? qDeg : pathDeg ?? fallbackDegree;
+
+  const psemRaw = params.get('psem');
+  let semester = !Number.isNaN(pathSem) && pathSem >= 1 && pathSem <= 8 ? pathSem : fallbackSem;
+  if (psemRaw !== null && psemRaw !== '') {
+    const n = Number(psemRaw);
+    if (!Number.isNaN(n) && n >= 0 && n <= 8) semester = n;
+  }
+
+  const ptypeRaw = params.get('ptype');
+  const paperTab: PaperTypeKey =
+    ptypeRaw === 'official-pyq' || ptypeRaw === 'model-paper' ? ptypeRaw : 'model-paper';
+
+  const subjectId = params.get('psub') || 'ALL';
+  const year = params.get('pyear') || 'ALL';
+  const search = params.get('pq') || '';
+  const paperId = params.get('paper') || '';
+
+  return { degree, semester, subjectId, paperTab, year, search, paperId };
+}
+
+function compactText(val: string): string {
+  return val.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+const PYQ_SHORT_ALIASES: Record<string, string[]> = {
+  'bca-3002t': ['dbms', 'sql', 'rdbms'],
+  'bca-3001t': ['ps', 'stats', 'probability', 'statistics'],
+  'bca-3003t': ['se', 'sdlc'],
+  'bca-2002t': ['ds', 'dsa'],
+  'bca-2003t': ['os'],
+  'bca-2004t': ['oop', 'java'],
+  'bca-2005t': ['wt', 'web'],
+  'bca-4002t': ['cn', 'networks'],
+  'bca-4003t': ['daa', 'algo'],
+  'bca-1003t': ['iks'],
+  'bca-1004t': ['pst', 'c'],
+  'bca-1006t': ['evs'],
+  'bca-2006t': ['ic', 'constitution'],
+  'bba-vac101': ['evs'],
+  'bba-vac201': ['ic', 'constitution'],
+  'bba-cc101': ['ppm', 'pom'],
+  'bba-cc303': ['hrm', 'hr'],
+  'bba-sec301': ['mis', 'erp'],
+};
+
 export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) {
-  const [degree, setDegree] = useState<DegreeKey>(initialDegree);
-  const [paperTab, setPaperTab] = useState<PaperTypeKey>('model-paper');
-  const [semester, setSemester] = useState<number>(initialSemester);
-  const [subjectId, setSubjectId] = useState<string>('ALL');
-  const [year, setYear] = useState<string>('ALL');
-  const [search, setSearch] = useState<string>('');
-  const [previewDoc, setPreviewDoc] = useState<PyqEntry | null>(null);
+  const initState = useMemo(
+    () => readInitialPyqFilters(initialDegree, initialSemester),
+    [initialDegree, initialSemester]
+  );
+
+  const [degree, setDegree] = useState<DegreeKey>(initState.degree);
+  const [paperTab, setPaperTab] = useState<PaperTypeKey>(initState.paperTab);
+  const [semester, setSemester] = useState<number>(initState.semester);
+  const [subjectId, setSubjectId] = useState<string>(initState.subjectId);
+  const [year, setYear] = useState<string>(initState.year);
+  const [search, setSearch] = useState<string>(initState.search);
+  const [previewDoc, setPreviewDoc] = useState<PyqEntry | null>(() => {
+    if (!initState.paperId) return null;
+    return ALL_PYQ_ENTRIES.find((e) => e.id === initState.paperId) ?? null;
+  });
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Sync every selected filter & previewed paper into the browser URL so links reproduce exact state
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const semForPath = semester > 0 ? semester : Math.max(1, initialSemester);
+    const params = new URLSearchParams();
+    params.set('view', 'pyqs');
+    if (paperTab !== 'model-paper') params.set('ptype', paperTab);
+    if (semester === 0) params.set('psem', '0');
+    if (subjectId !== 'ALL') params.set('psub', subjectId);
+    if (year !== 'ALL') params.set('pyear', year);
+    if (search.trim()) params.set('pq', search.trim());
+    if (previewDoc) params.set('paper', previewDoc.id);
+
+    const nextUrl = `/${degree}/sem/${semForPath}?${params.toString()}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [degree, semester, subjectId, paperTab, year, search, previewDoc, initialSemester]);
 
   useEffect(() => {
     if (!previewDoc) return;
@@ -61,6 +158,7 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const qCompact = compactText(search);
     return ALL_PYQ_ENTRIES.filter((item) => {
       if (item.degree !== degree) return false;
       if (item.paperType !== paperTab) return false;
@@ -69,7 +167,10 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
       if (year !== 'ALL' && item.year !== year) return false;
       if (q) {
         const hay = `${item.subjectCode} ${item.subjectTitle} ${item.title} ${item.tag} ${item.year}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        const aliases = PYQ_SHORT_ALIASES[item.subjectId] ?? [];
+        const matchesCompact = qCompact.length >= 2 && compactText(hay).includes(qCompact);
+        const matchesAlias = aliases.some((a) => a === q || compactText(a) === qCompact);
+        if (!hay.includes(q) && !matchesCompact && !matchesAlias) return false;
       }
       return true;
     });
@@ -99,6 +200,33 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
 
   const selectedSemMeta = semesters.find((s) => s.sem === semester);
 
+  const buildPaperShareUrl = (item: PyqEntry) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://study.resence.in';
+    const params = new URLSearchParams();
+    params.set('view', 'pyqs');
+    if (item.paperType !== 'model-paper') params.set('ptype', item.paperType);
+    params.set('psub', item.subjectId);
+    params.set('paper', item.id);
+    return `${origin}/${item.degree}/sem/${item.semester}?${params.toString()}`;
+  };
+
+  const handleCopyLink = async (item: PyqEntry) => {
+    const url = buildPaperShareUrl(item);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(item.id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 2200);
+    } catch {
+      window.prompt('Copy paper link:', url);
+    }
+  };
+
+  const handleWhatsappShare = (item: PyqEntry) => {
+    const url = buildPaperShareUrl(item);
+    const msg = `${item.subjectCode} · ${item.subjectTitle} — ${item.title}\nSolved CCSU NEP paper on Resence Study:\n${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <section className="workspace app-fade">
       <div className="workspace-topbar">
@@ -111,7 +239,7 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
             <nav className="pyq-breadcrumb" aria-label="Model Papers Navigation Path">
               <span>RESENCE</span>
               <ChevronRight size={12} />
-              <strong>Model Papers</strong>
+              <strong>{degree.toUpperCase()} Model Papers</strong>
               <ChevronRight size={12} />
               <span>{semester === 0 ? 'All Semesters' : `Sem ${selectedSemMeta?.roman ?? semester}`}</span>
               {activeSubjectObj && (
@@ -197,7 +325,7 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
             <input
               type="search"
               className="search-input"
-              placeholder="Search subject, code, or paper title…"
+              placeholder="Search subject, DBMS, BCA3002T, or paper title…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -296,24 +424,44 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
                 {item.subjectTitle} · {item.tag}
               </p>
 
-              <div className="pyq-card-actions">
+              <div className="pyq-card-actions" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                 {item.url ? (
-                  <button
-                    type="button"
-                    className="download-syllabus-btn pyq-preview-btn"
-                    onClick={() => {
-                      setPreviewDoc(item);
-                      trackEvent('pdf_open', {
-                        label: `${item.subjectCode} · ${item.title}`,
-                        subjectCode: item.subjectCode,
-                        degree: item.degree,
-                        semester: item.semester,
-                        path: item.url,
-                      });
-                    }}
-                  >
-                    <Eye size={15} /> Preview &amp; Download PDF
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="download-syllabus-btn pyq-preview-btn"
+                      onClick={() => {
+                        setPreviewDoc(item);
+                        trackEvent('pdf_open', {
+                          label: `${item.subjectCode} · ${item.title}`,
+                          subjectCode: item.subjectCode,
+                          degree: item.degree,
+                          semester: item.semester,
+                          path: item.url,
+                        });
+                      }}
+                    >
+                      <Eye size={15} /> Preview &amp; Download
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => void handleCopyLink(item)}
+                      title="Copy direct shareable link"
+                      aria-label={`Copy link for ${item.title}`}
+                    >
+                      {copiedId === item.id ? <Check size={14} /> : <Copy size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => handleWhatsappShare(item)}
+                      title="Share on WhatsApp"
+                      aria-label={`Share ${item.title} on WhatsApp`}
+                    >
+                      <Share2 size={14} />
+                    </button>
+                  </>
                 ) : (
                   <span className="type-badge">Pending Upload</span>
                 )}
@@ -347,14 +495,31 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
                   {previewDoc.paperTypeLabel}
                 </div>
               </div>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setPreviewDoc(null)}
-                aria-label="Close Paper Preview"
-              >
-                <X size={16} />
-              </button>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  onClick={() => void handleCopyLink(previewDoc)}
+                >
+                  {copiedId === previewDoc.id ? <Check size={13} /> : <Copy size={13} />}
+                  {copiedId === previewDoc.id ? 'Copied' : 'Copy Link'}
+                </button>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  onClick={() => handleWhatsappShare(previewDoc)}
+                >
+                  <Share2 size={13} /> WhatsApp
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setPreviewDoc(null)}
+                  aria-label="Close Paper Preview"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
             <div className="modal-body">
               <PdfCanvasViewer

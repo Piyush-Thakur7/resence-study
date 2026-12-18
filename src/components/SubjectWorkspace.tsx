@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  Check,
   CheckSquare,
   Compass,
+  Copy,
   ExternalLink,
   Eye,
   FileText,
@@ -12,12 +14,15 @@ import {
   Minimize2,
   Play,
   PlayCircle,
+  Share2,
   X,
+  Zap,
 } from 'lucide-react';
 import type { SubjectItem } from '../data/syllabus';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
 import { FlashcardDeck } from './FlashcardDeck';
 import { MockTestPanel } from './MockTestPanel';
+import { ExamRescuePanel } from './ExamRescuePanel';
 import { getSubjectFlashcards } from '../data/allFlashcards';
 import { getSubjectVideos } from '../data/subjectVideos';
 import { getVideoThumbnailUrl, withAutoplay } from '../data/videoThumbnails';
@@ -54,6 +59,7 @@ export function SubjectWorkspace({
   const [videoFullscreen, setVideoFullscreen] = useState(false);
   const [syllabusModalOpen, setSyllabusModalOpen] = useState(false);
   const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
+  const [copiedLink, setCopiedLink] = useState(false);
   const playerBoxRef = useRef<HTMLDivElement | null>(null);
 
   // Reset player & modal when switching subjects
@@ -167,23 +173,63 @@ export function SubjectWorkspace({
           </p>
         </div>
 
-        {/* Top-Right Corner: View Syllabus First (Download inside viewer) */}
-        <button
-          type="button"
-          className="download-syllabus-btn"
-          onClick={() => {
-            setSyllabusModalOpen(true);
-            trackEvent('pdf_open', {
-              label: `${subject.code} Syllabus`,
-              subjectCode: subject.code,
-              semester: subject.semester,
-              path: subject.syllabusPdf,
-            });
-          }}
-        >
-          <Eye size={16} />
-          View Syllabus
-        </button>
+        {/* Top-Right Actions: Exam Rescue + Share + View Syllabus */}
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`pill-btn ${effectiveTab === 'guide' ? 'active' : ''}`}
+            onClick={() => onTabChange('guide')}
+            title="Kal Exam Hai? Time-boxed Exam Rescue sprint"
+          >
+            <Zap size={14} /> Exam Rescue
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="Copy direct share link"
+            aria-label="Copy link to this subject"
+            onClick={async () => {
+              const url = window.location.href;
+              try {
+                await navigator.clipboard.writeText(url);
+                setCopiedLink(true);
+                window.setTimeout(() => setCopiedLink(false), 2200);
+              } catch {
+                window.prompt('Copy link:', url);
+              }
+            }}
+          >
+            {copiedLink ? <Check size={15} /> : <Copy size={15} />}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="Share on WhatsApp"
+            aria-label="Share this subject on WhatsApp"
+            onClick={() => {
+              const msg = `${subject.code} · ${subject.title} (Sem ${semesterRoman}) — Notes, Solved Model Papers & Videos on Resence Study:\n${window.location.href}`;
+              window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+            }}
+          >
+            <Share2 size={15} />
+          </button>
+          <button
+            type="button"
+            className="download-syllabus-btn"
+            onClick={() => {
+              setSyllabusModalOpen(true);
+              trackEvent('pdf_open', {
+                label: `${subject.code} Syllabus`,
+                subjectCode: subject.code,
+                semester: subject.semester,
+                path: subject.syllabusPdf,
+              });
+            }}
+          >
+            <Eye size={16} />
+            View Syllabus
+          </button>
+        </div>
       </div>
 
       <div className="tabs-bar" role="tablist">
@@ -491,11 +537,12 @@ export function SubjectWorkspace({
           {subject.modelPaperDocs && subject.modelPaperDocs.length > 0 && (
             <div className="panel-card">
               <h3 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>
-                CCSU Model Papers & Question Bank (Read-Only Inside Portal)
+                CCSU Solved Model Papers &amp; Question Bank
               </h3>
               <PdfCanvasViewer
                 docs={subject.modelPaperDocs}
-                allowDownload={false}
+                allowDownload={true}
+                downloadFileName={`${subject.code.replace(/\s+/g, '_')}_Model_Paper.pdf`}
                 onPageProgress={(pageNum, numPages) =>
                   recordPdfProgress(subject.id, 'papers', pageNum, numPages)
                 }
@@ -533,7 +580,19 @@ export function SubjectWorkspace({
       )}
 
       {effectiveTab === 'guide' && (
-        <div className="panel-card" style={{ display: 'grid', gap: '18px' }}>
+        <div style={{ display: 'grid', gap: '18px' }}>
+          <div className="panel-card">
+            <ExamRescuePanel
+              subject={subject}
+              semesterRoman={semesterRoman}
+              examFormat={examFormat}
+              hasFlashcards={hasFlashcards}
+              hasMock={hasMock}
+              onJumpTab={(t) => onTabChange(t)}
+            />
+          </div>
+
+          <div className="panel-card" style={{ display: 'grid', gap: '18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
             <div>
               <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem' }}>
@@ -591,6 +650,7 @@ export function SubjectWorkspace({
                 <li key={tip}>{tip}</li>
               ))}
             </ul>
+          </div>
           </div>
         </div>
       )}
