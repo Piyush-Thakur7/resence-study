@@ -4987,8 +4987,16 @@ html[data-theme='dark'] .rs-boot-overlay {
     min-height: 50px;
   }
 
+  .rs-preview-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+
   .rs-preview-tab {
     min-height: 36px;
+    text-align: center;
   }
 
   .rs-landing-footer {
