@@ -11,6 +11,7 @@ export interface VideoResource {
   coverage: string;
   topicsCovered: string;
   note?: string;
+  thumbnailUrl?: string;
 }
 
 export interface UnitNote {

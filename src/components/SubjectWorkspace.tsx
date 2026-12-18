@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -10,6 +10,7 @@ import {
   Layers,
   Maximize2,
   Minimize2,
+  Play,
   PlayCircle,
   X,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import { FlashcardDeck } from './FlashcardDeck';
 import { MockTestPanel } from './MockTestPanel';
 import { getSubjectFlashcards } from '../data/allFlashcards';
 import { getSubjectVideos } from '../data/subjectVideos';
+import { getVideoThumbnailUrl, withAutoplay } from '../data/videoThumbnails';
 import { getExamFormat, getObjectiveMockBank } from '../lib/examFormat';
 import {
   addStudySeconds,
@@ -49,13 +51,24 @@ export function SubjectWorkspace({
   const [selectedVideoIdx, setSelectedVideoIdx] = useState<number | null>(null);
   const [videoFullscreen, setVideoFullscreen] = useState(false);
   const [syllabusModalOpen, setSyllabusModalOpen] = useState(false);
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
+  const playerBoxRef = useRef<HTMLDivElement | null>(null);
 
   // Reset player & modal when switching subjects
   useEffect(() => {
     setSelectedVideoIdx(null);
     setVideoFullscreen(false);
     setSyllabusModalOpen(false);
+    setFailedThumbs({});
   }, [subject.id]);
+
+  const handlePlayVideo = (idx: number) => {
+    setSelectedVideoIdx(idx);
+    recordVideoWatch(subject.id);
+    requestAnimationFrame(() =>
+      playerBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    );
+  };
 
   // Esc closes video fullscreen or syllabus modal
   useEffect(() => {
@@ -178,7 +191,10 @@ export function SubjectWorkspace({
       {effectiveTab === 'videos' && (
         <div className="panel-card">
           {activeVideo && (
-            <div className={`video-player-box ${videoFullscreen ? 'fullscreen' : ''}`}>
+            <div
+              ref={playerBoxRef}
+              className={`video-player-box ${videoFullscreen ? 'fullscreen' : ''}`}
+            >
               <div
                 style={{
                   display: 'flex',
@@ -220,7 +236,7 @@ export function SubjectWorkspace({
 
               <div className="video-frame-wrap">
                 <iframe
-                  src={activeVideo.embedUrl}
+                  src={withAutoplay(activeVideo.embedUrl)}
                   title={activeVideo.title}
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
@@ -240,43 +256,104 @@ export function SubjectWorkspace({
           </div>
 
           <div className="video-cards-grid">
-            {videos.map((v, idx) => (
-              <div key={`${v.embedUrl}-${idx}`} className="video-card">
-                <div style={{ flex: '1 1 320px' }}>
-                  <div className="video-badges">
-                    <span
-                      className={`vbadge ${
-                        v.videoType === 'One-Shot' ? 'oneshot' : 'playlist'
-                      }`}
-                    >
-                      {v.videoType}
-                    </span>
-                    <span className="vbadge">{v.coverage}</span>
-                  </div>
-                  <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>{v.title}</div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
-                    {v.creator} · Covers: {v.topicsCovered}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="download-syllabus-btn"
-                  style={{ padding: '8px 14px', fontSize: '0.82rem' }}
-                  onClick={() => {
-                    setSelectedVideoIdx(idx);
-                    recordVideoWatch(subject.id);
-                  }}
+            {videos.map((v, idx) => {
+              const thumbUrl = getVideoThumbnailUrl(v.embedUrl, v.thumbnailUrl);
+              const isPlaying = selectedVideoIdx === idx;
+              return (
+                <div
+                  key={`${v.embedUrl}-${idx}`}
+                  className={`video-card ${isPlaying ? 'playing' : ''}`}
                 >
-                  <PlayCircle size={15} />
-                  {selectedVideoIdx === idx ? 'Playing Above' : 'Watch Inside Portal'}
-                </button>
-              </div>
-            ))}
+                  <button
+                    type="button"
+                    className="video-thumb-btn"
+                    onClick={() => handlePlayVideo(idx)}
+                    aria-label={`Watch ${v.title} inside portal`}
+                  >
+                    {thumbUrl && !failedThumbs[thumbUrl] ? (
+                      <img
+                        src={thumbUrl}
+                        alt={v.title}
+                        loading="lazy"
+                        onError={() =>
+                          setFailedThumbs((prev) => ({ ...prev, [thumbUrl]: true }))
+                        }
+                      />
+                    ) : (
+                      <div className="video-thumb-fallback">
+                        <span className="video-thumb-code">{subject.code}</span>
+                        <span className="video-thumb-label">{v.videoType}</span>
+                      </div>
+                    )}
+                    <span className="video-thumb-scrim" aria-hidden="true" />
+                    <span
+                      className={`video-thumb-play ${isPlaying ? 'playing' : ''}`}
+                      aria-hidden="true"
+                    >
+                      <Play size={18} fill="currentColor" />
+                    </span>
+                    <span className={`video-thumb-pill ${isPlaying ? 'playing' : ''}`}>
+                      {isPlaying
+                        ? 'Playing'
+                        : v.videoType === 'One-Shot'
+                        ? 'One-Shot'
+                        : 'Playlist'}
+                    </span>
+                  </button>
+
+                  <div className="video-card-info">
+                    <div className="video-badges">
+                      <span
+                        className={`vbadge ${
+                          v.videoType === 'One-Shot' ? 'oneshot' : 'playlist'
+                        }`}
+                      >
+                        {v.videoType}
+                      </span>
+                      <span className="vbadge">{v.coverage}</span>
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: '0.96rem' }}>{v.title}</div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginTop: '2px' }}>
+                      {v.creator} · Covers: {v.topicsCovered}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="download-syllabus-btn"
+                    style={{ padding: '8px 14px', fontSize: '0.82rem' }}
+                    onClick={() => handlePlayVideo(idx)}
+                  >
+                    <PlayCircle size={15} />
+                    {isPlaying ? 'Playing Above' : 'Watch Inside Portal'}
+                  </button>
+                </div>
+              );
+            })}
 
             {/* Whole-Syllabus One-Shot Search Card */}
             <div className="video-card">
-              <div style={{ flex: '1 1 320px' }}>
+              <a
+                href={ytWholeSearchUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="video-thumb-btn video-thumb-search"
+                aria-label={`${subject.title} — Complete One-Shot Lectures`}
+              >
+                <div className="video-thumb-fallback">
+                  <span className="video-thumb-code">{subject.code}</span>
+                  <span className="video-thumb-label">One-Shot Search</span>
+                </div>
+                <span className="video-thumb-scrim" aria-hidden="true" />
+                <span className="video-thumb-play" aria-hidden="true">
+                  <Play size={16} fill="currentColor" />
+                </span>
+                <span className="video-thumb-pill">
+                  <ExternalLink size={10} /> YouTube
+                </span>
+              </a>
+
+              <div className="video-card-info">
                 <div className="video-badges">
                   <span className="vbadge oneshot">One-Shot Search</span>
                   <span className="vbadge">Whole Syllabus</span>
@@ -304,9 +381,30 @@ export function SubjectWorkspace({
               const unitSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
                 `${subject.title} ${u.unit} ${u.topics.slice(0, 70)}`
               )}`;
+              const shortUnitTag = u.unit.split('·')[0].trim();
               return (
                 <div key={u.unit} className="video-card">
-                  <div style={{ flex: '1 1 320px' }}>
+                  <a
+                    href={unitSearchUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="video-thumb-btn video-thumb-search"
+                    aria-label={`${u.unit} YouTube lectures`}
+                  >
+                    <div className="video-thumb-fallback">
+                      <span className="video-thumb-code">{subject.code}</span>
+                      <span className="video-thumb-label">{shortUnitTag}</span>
+                    </div>
+                    <span className="video-thumb-scrim" aria-hidden="true" />
+                    <span className="video-thumb-play" aria-hidden="true">
+                      <Play size={16} fill="currentColor" />
+                    </span>
+                    <span className="video-thumb-pill">
+                      <ExternalLink size={10} /> Unit
+                    </span>
+                  </a>
+
+                  <div className="video-card-info">
                     <div className="video-badges">
                       <span className="vbadge playlist">Unit-Wise Lectures</span>
                       <span className="vbadge">{u.unit}</span>
