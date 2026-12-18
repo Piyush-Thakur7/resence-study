@@ -212,6 +212,12 @@ export function trackEvent(
   eventType: AnalyticsEventType,
   details: AnalyticsEventDetails
 ): void {
+  if (typeof window !== 'undefined') {
+    const h = window.location.hostname;
+    if ((h === 'localhost' || h === '127.0.0.1') && !window.location.search.includes('trackLocal=1')) {
+      return;
+    }
+  }
   const meta = getSessionMeta();
   const isPageView = eventType === 'visit' || eventType === 'page_view' || eventType === 'subject_open';
   const isClick = details.countAsClick ?? !isPageView;
