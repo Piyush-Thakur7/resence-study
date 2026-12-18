@@ -24,10 +24,10 @@ interface LoginGateProps {
 }
 
 const PREVIEW_ITEMS = [
-  { key: 'notes', label: 'Notes', detail: 'Unit 1 — Introduction to DBMS' },
-  { key: 'papers', label: 'Papers', detail: 'Solved university model papers' },
-  { key: 'videos', label: 'Videos', detail: 'Unit-wise syllabus playlists' },
-  { key: 'flashcards', label: 'Flashcards', detail: 'Quick active recall cards' },
+  { key: 'subjects', label: 'Subjects', detail: 'Unit-wise notes for every semester.' },
+  { key: 'papers', label: 'Model Papers', detail: 'Solved papers and question banks.' },
+  { key: 'videos', label: 'Videos', detail: 'Playlists mapped to your syllabus.' },
+  { key: 'guide', label: 'Exam Guide', detail: 'Prep plans, flashcards and aptitude.' },
 ] as const;
 
 type PreviewKey = (typeof PREVIEW_ITEMS)[number]['key'];
@@ -58,7 +58,7 @@ export function LoginGate({
 }: LoginGateProps) {
   const [busy, setBusy] = useState<'google' | 'github' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [previewTab, setPreviewTab] = useState<PreviewKey>('notes');
+  const [previewTab, setPreviewTab] = useState<PreviewKey>('subjects');
   const currentYear = new Date().getFullYear();
 
   const handleLogin = async (provider: 'google' | 'github') => {
@@ -190,10 +190,9 @@ export function LoginGate({
           </div>
         </section>
 
-        <section className="rs-preview" aria-label="Course preview">
+        <section className="rs-preview" aria-label="Workspace overview">
           <div className="rs-preview-top">
-            <span className="rs-preview-subject">Database Management Systems</span>
-            <div className="rs-preview-tabs" role="tablist" aria-label="Study formats">
+            <div className="rs-preview-tabs" role="tablist" aria-label="Study resources">
               {PREVIEW_ITEMS.map((item) => (
                 <button
                   key={item.key}
