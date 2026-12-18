@@ -225,19 +225,27 @@ export function PdfCanvasViewer({
     });
   };
 
-  // Track available container width so 100% zoom always fits cleanly without squishing
+  // Track available container width with threshold + debounce so scrollbar/address-bar shifts never trigger render loops
   useEffect(() => {
     const el = areaRef.current;
     if (!el) return;
-    const updateWidth = () => {
+    let timer: number | null = null;
+    const measure = () => {
       const style = window.getComputedStyle(el);
       const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-      setContainerWidth(Math.max(240, el.clientWidth - padX));
+      const next = Math.max(240, Math.round(el.clientWidth - padX));
+      setContainerWidth((prev) => (prev === 0 || Math.abs(next - prev) >= 12 ? next : prev));
     };
-    updateWidth();
-    const ro = new ResizeObserver(updateWidth);
+    measure();
+    const ro = new ResizeObserver(() => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(measure, 160);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      ro.disconnect();
+    };
   }, [isFullscreen, readingMode]);
 
   useEffect(() => {
@@ -366,7 +374,7 @@ export function PdfCanvasViewer({
     }));
   }, [docKey, pageNum, numPages]);
 
-  // Canvas PDF rendering when NOT in Reading Mode
+  // Double-buffered Canvas PDF rendering when NOT in Reading Mode (eliminates mid-render flicker)
   useEffect(() => {
     if (readingMode) return;
     const pdf = pdfDocRef.current;
@@ -382,21 +390,33 @@ export function PdfCanvasViewer({
       const fitScale = Math.min(1.45, containerWidth / baseViewport.width);
       const effectiveScale = fitScale * zoom;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const viewport = page.getViewport({ scale: effectiveScale });
-      canvas.width = Math.floor(viewport.width * dpr);
-      canvas.height = Math.floor(viewport.height * dpr);
-      canvas.style.width = `${Math.floor(viewport.width)}px`;
-      canvas.style.height = `${Math.floor(viewport.height)}px`;
+      const targetW = Math.floor(viewport.width * dpr);
+      const targetH = Math.floor(viewport.height * dpr);
+      const cssW = `${Math.floor(viewport.width)}px`;
+      const cssH = `${Math.floor(viewport.height)}px`;
 
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const offscreen = document.createElement('canvas');
+      offscreen.width = targetW;
+      offscreen.height = targetH;
+      const offCtx = offscreen.getContext('2d');
+      if (!offCtx) return;
+      offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      renderTask = page.render({ canvasContext: ctx, viewport, canvas });
+      renderTask = page.render({ canvasContext: offCtx, viewport, canvas: offscreen });
       renderTask.promise
         .then(() => {
           if (cancelled) return;
+          canvas.width = targetW;
+          canvas.height = targetH;
+          canvas.style.width = cssW;
+          canvas.style.height = cssH;
+          const visibleCtx = canvas.getContext('2d');
+          if (visibleCtx) {
+            visibleCtx.setTransform(1, 0, 0, 1, 0, 0);
+            visibleCtx.drawImage(offscreen, 0, 0);
+          }
           onPageProgressRef.current?.(pageNum, numPages);
           if (pageNum < numPages) {
             pdf.getPage(pageNum + 1).catch(() => {});

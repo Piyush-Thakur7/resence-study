@@ -671,6 +671,8 @@ a {
   padding: 14px;
   overflow: auto;
   max-height: 76vh;
+  max-height: 76dvh;
+  contain: layout style;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -679,6 +681,8 @@ a {
   flex-shrink: 0;
   background: #ffffff;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  backface-visibility: hidden;
+  transform: translateZ(0);
 }
 
 .view-only-notice {
@@ -1308,6 +1312,7 @@ input {
   .viewer-canvas-area {
     padding: 10px;
     max-height: 68vh;
+    max-height: 68dvh;
   }
 
   .modal-backdrop {
