@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, RotateCcw, Shuffle, Trophy, XCircle } from 'lucide-react';
 import type { MockQuestion } from '../data/sem1Mocks';
 import { addStudySeconds, recordMockCompletion } from '../lib/studyProgress';
+import { trackEvent } from '../lib/analytics';
 
 interface MockTestPanelProps {
   subjectId: string;
@@ -113,9 +114,13 @@ export function MockTestPanel({ subjectId, subjectTitle, questions }: MockTestPa
         recordedRef.current = key;
         const pct = Math.round((correctCount / Math.max(visibleQuestions.length, 1)) * 100);
         recordMockCompletion(subjectId, pct);
+        trackEvent('mock_submit', {
+          label: `${subjectTitle} (${pct}%)`,
+          subjectCode: subjectId.toUpperCase(),
+        });
       }
     }
-  }, [answeredCount, attemptSeed, correctCount, mode, subjectId, submitted, unitFilter, visibleQuestions.length]);
+  }, [answeredCount, attemptSeed, correctCount, mode, subjectId, subjectTitle, submitted, unitFilter, visibleQuestions.length]);
 
   const unitBreakdown = useMemo(() => {
     const visibleUnits = Array.from(new Set(visibleQuestions.map((q) => q.unit)));

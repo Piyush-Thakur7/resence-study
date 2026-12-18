@@ -10,6 +10,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { trackEvent } from '../lib/analytics';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -46,6 +47,7 @@ export function PdfCanvasViewer({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const areaRef = useRef<HTMLDivElement | null>(null);
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
+  const trackedUrlRef = useRef<string | null>(null);
 
   const activeDoc = docs[selectedIdx] ?? docs[0];
 
@@ -85,13 +87,25 @@ export function PdfCanvasViewer({
     setPageNum(1);
     setNumPages(0);
 
-    const loadingTask = pdfjsLib.getDocument({ url: activeDoc.url });
+    const loadingTask = pdfjsLib.getDocument({
+      url: activeDoc.url,
+      disableRange: false,
+      disableStream: false,
+    });
     loadingTask.promise
       .then((pdf) => {
         if (cancelled) return;
         pdfDocRef.current = pdf;
         setNumPages(pdf.numPages);
         setLoading(false);
+        if (trackedUrlRef.current !== activeDoc.url) {
+          trackedUrlRef.current = activeDoc.url;
+          trackEvent('pdf_open', {
+            label: activeDoc.title || activeDoc.url,
+            path: activeDoc.url,
+            countAsClick: false,
+          });
+        }
       })
       .catch((err) => {
         if (cancelled) return;
@@ -133,8 +147,12 @@ export function PdfCanvasViewer({
       renderTask = page.render({ canvasContext: ctx, viewport, canvas });
       renderTask.promise
         .then(() => {
-          if (!cancelled && onPageProgress) {
+          if (cancelled) return;
+          if (onPageProgress) {
             onPageProgress(pageNum, numPages);
+          }
+          if (pageNum < numPages) {
+            pdf.getPage(pageNum + 1).catch(() => {});
           }
         })
         .catch(() => {
@@ -211,6 +229,12 @@ export function PdfCanvasViewer({
               download={downloadFileName || 'CCSU_Syllabus.pdf'}
               className="download-syllabus-btn"
               style={{ padding: '6px 12px', fontSize: '0.78rem', width: 'auto' }}
+              onClick={() =>
+                trackEvent('pdf_download', {
+                  label: activeDoc.title || downloadFileName || 'PDF',
+                  path: activeDoc.url,
+                })
+              }
             >
               <Download size={14} /> Download PDF
             </a>

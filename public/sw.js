@@ -1,4 +1,5 @@
-const CACHE_NAME = 'resence-study-v7';
+const CACHE_NAME = 'resence-study-v8';
+const PDF_CACHE = 'resence-pdfs-v1';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 const OFFLINE_HTML = `<!doctype html>
@@ -61,7 +62,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== PDF_CACHE)
+            .map((k) => caches.delete(k))
+        )
       )
       .then(() => self.clients.claim())
   );
@@ -87,6 +92,29 @@ self.addEventListener('fetch', (event) => {
             headers: { 'Content-Type': 'text/html; charset=utf-8' },
           })
         );
+      })
+    );
+    return;
+  }
+
+  // Stale-while-revalidate caching for full PDFs (/resources/ & /syllabus/) so repeat reads are instant
+  // Skip Range requests so PDF.js byte-range streaming falls back directly to network cleanly
+  if (
+    !request.headers.has('range') &&
+    (url.pathname.startsWith('/resources/') || url.pathname.startsWith('/syllabus/'))
+  ) {
+    event.respondWith(
+      caches.open(PDF_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        const netPromise = fetch(request)
+          .then((res) => {
+            if (res && res.status === 200) {
+              cache.put(request, res.clone());
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || netPromise;
       })
     );
     return;

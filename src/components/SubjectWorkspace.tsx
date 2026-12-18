@@ -21,12 +21,14 @@ import { MockTestPanel } from './MockTestPanel';
 import { getSubjectFlashcards } from '../data/allFlashcards';
 import { getSubjectVideos } from '../data/subjectVideos';
 import { getVideoThumbnailUrl, withAutoplay } from '../data/videoThumbnails';
-import { getExamFormat, getObjectiveMockBank } from '../lib/examFormat';
+import { getExamFormat } from '../lib/examFormat';
+import { getObjectiveMockBank } from '../lib/objectiveBanks';
 import {
   addStudySeconds,
   recordPdfProgress,
   recordVideoWatch,
 } from '../lib/studyProgress';
+import { trackEvent } from '../lib/analytics';
 import type { LucideIcon } from 'lucide-react';
 
 export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'flashcards' | 'mock' | 'mcq';
@@ -65,6 +67,12 @@ export function SubjectWorkspace({
   const handlePlayVideo = (idx: number) => {
     setSelectedVideoIdx(idx);
     recordVideoWatch(subject.id);
+    const v = videos[idx];
+    trackEvent('video_play', {
+      label: v ? `${subject.code} · ${v.title}` : subject.title,
+      subjectCode: subject.code,
+      semester: subject.semester,
+    });
     requestAnimationFrame(() =>
       playerBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     );
@@ -163,7 +171,15 @@ export function SubjectWorkspace({
         <button
           type="button"
           className="download-syllabus-btn"
-          onClick={() => setSyllabusModalOpen(true)}
+          onClick={() => {
+            setSyllabusModalOpen(true);
+            trackEvent('pdf_open', {
+              label: `${subject.code} Syllabus`,
+              subjectCode: subject.code,
+              semester: subject.semester,
+              path: subject.syllabusPdf,
+            });
+          }}
         >
           <Eye size={16} />
           View Syllabus
@@ -180,7 +196,14 @@ export function SubjectWorkspace({
               role="tab"
               aria-selected={effectiveTab === t.key}
               className={`tab-btn ${effectiveTab === t.key ? 'active' : ''}`}
-              onClick={() => onTabChange(t.key)}
+              onClick={() => {
+                onTabChange(t.key);
+                trackEvent('tab_switch', {
+                  label: `${subject.code} · ${t.label}`,
+                  subjectCode: subject.code,
+                  semester: subject.semester,
+                });
+              }}
             >
               <TabIcon size={16} /> {t.label}
             </button>
@@ -581,7 +604,14 @@ export function SubjectWorkspace({
               key={t.key}
               type="button"
               className={`mobile-nav-item ${effectiveTab === t.key ? 'active' : ''}`}
-              onClick={() => onTabChange(t.key)}
+              onClick={() => {
+                onTabChange(t.key);
+                trackEvent('tab_switch', {
+                  label: `${subject.code} · ${t.label}`,
+                  subjectCode: subject.code,
+                  semester: subject.semester,
+                });
+              }}
             >
               <TabIcon size={18} />
               <span>{t.short}</span>

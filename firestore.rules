@@ -20,6 +20,44 @@ rules_version = '2';
 //   - electiveChoices: map (optional, max 50 entries)
 //   - createdAt: timestamp | string (optional, immutable once set, ISO 8601 if string)
 //   - updatedAt: timestamp | string (optional, ISO 8601 if string)
+//   - lastSeenAt: timestamp | string (optional, ISO 8601 if string)
+//   - loginCount: int (optional, integer in range 0..1000000)
+//
+// Collection: analytics_sessions
+// Document ID: {sessionId} (must match sessionId field, length 8..64)
+// Fields:
+//   - sessionId: string (required, immutable, length 8..64, must equal {sessionId})
+//   - uid: string (required, length 1..128)
+//   - userName: string (required, length 1..80)
+//   - userEmail: string (optional, length 0..254)
+//   - isGuest: bool (required)
+//   - degree: string (optional, '', 'bca', or 'bba', length 0..10)
+//   - semester: int (optional, integer in range 0..8)
+//   - device: string (required, 'mobile', 'tablet', or 'desktop')
+//   - referrer: string (optional, length 0..300)
+//   - entryPath: string (required, length 1..200)
+//   - lastPath: string (required, length 1..200)
+//   - pageViews: int (required, integer in range 0..10000)
+//   - clicks: int (required, integer in range 0..10000)
+//   - startedAt: timestamp | string (required, immutable, ISO 8601 if string)
+//   - lastActiveAt: timestamp | string (required, ISO 8601 if string)
+//
+// Collection: analytics_events
+// Document ID: {eventId} (immutable once created)
+// Fields:
+//   - sessionId: string (required, length 8..64)
+//   - eventType: string (required, enum of supported analytics event types)
+//   - label: string (required, length 1..160)
+//   - subjectCode: string (optional, length 0..40)
+//   - degree: string (optional, length 0..10)
+//   - semester: int (optional, integer in range 0..8)
+//   - path: string (required, length 1..200)
+//   - uid: string (required, length 1..128)
+//   - userName: string (required, length 1..80)
+//   - userEmail: string (optional, length 0..254)
+//   - isGuest: bool (required)
+//   - device: string (required, 'mobile', 'tablet', or 'desktop')
+//   - createdAt: timestamp | string (required, ISO 8601 if string)
 //
 // ===============================================================
 
@@ -33,6 +71,16 @@ service cloud.firestore {
     // Check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
+    }
+
+    // Check if the authenticated user is a verified founder admin
+    function isAdmin() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email in [
+          'piyushsinghskd121@gmail.com',
+          'th.piyushsingh2007@gmail.com'
+        ];
     }
 
     // Check if the authenticated user owns the document path
@@ -124,7 +172,9 @@ service cloud.firestore {
           'honoursTrack',
           'electiveChoices',
           'updatedAt',
-          'createdAt'
+          'createdAt',
+          'lastSeenAt',
+          'loginCount'
         ]) &&
         hasRequiredFields(['uid', 'displayName']) &&
         data.uid is string &&
@@ -138,16 +188,129 @@ service cloud.firestore {
         isValidOptionalString('honoursTrack', 0, 30) &&
         (!('electiveChoices' in data) || (data.electiveChoices is map && data.electiveChoices.size() <= 50)) &&
         (!('createdAt' in data) || isValidTimestampOrDateString(data.createdAt)) &&
-        (!('updatedAt' in data) || isValidTimestampOrDateString(data.updatedAt));
+        (!('updatedAt' in data) || isValidTimestampOrDateString(data.updatedAt)) &&
+        (!('lastSeenAt' in data) || isValidTimestampOrDateString(data.lastSeenAt)) &&
+        (!('loginCount' in data) || (data.loginCount is int && data.loginCount >= 0 && data.loginCount <= 1000000));
+    }
+
+    function isValidAnalyticsSession(data, sessionIdParam) {
+      return hasOnlyAllowedFields([
+          'sessionId',
+          'uid',
+          'userName',
+          'userEmail',
+          'isGuest',
+          'degree',
+          'semester',
+          'device',
+          'referrer',
+          'entryPath',
+          'lastPath',
+          'pageViews',
+          'clicks',
+          'startedAt',
+          'lastActiveAt'
+        ]) &&
+        hasRequiredFields([
+          'sessionId',
+          'uid',
+          'userName',
+          'isGuest',
+          'device',
+          'entryPath',
+          'lastPath',
+          'pageViews',
+          'clicks',
+          'startedAt',
+          'lastActiveAt'
+        ]) &&
+        validStringLength('sessionId', 8, 64) &&
+        data.sessionId == sessionIdParam &&
+        validStringLength('uid', 1, 128) &&
+        validStringLength('userName', 1, 80) &&
+        isValidOptionalString('userEmail', 0, 254) &&
+        data.isGuest is bool &&
+        (!('degree' in data) || (data.degree is string && data.degree.size() <= 10 && data.degree in ['', 'bca', 'bba'])) &&
+        (!('semester' in data) || (data.semester is int && data.semester >= 0 && data.semester <= 8)) &&
+        data.device is string &&
+        data.device in ['mobile', 'tablet', 'desktop'] &&
+        isValidOptionalString('referrer', 0, 300) &&
+        validStringLength('entryPath', 1, 200) &&
+        validStringLength('lastPath', 1, 200) &&
+        data.pageViews is int &&
+        data.pageViews >= 0 &&
+        data.pageViews <= 10000 &&
+        data.clicks is int &&
+        data.clicks >= 0 &&
+        data.clicks <= 10000 &&
+        isValidTimestampOrDateString(data.startedAt) &&
+        isValidTimestampOrDateString(data.lastActiveAt);
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return hasOnlyAllowedFields([
+          'sessionId',
+          'eventType',
+          'label',
+          'subjectCode',
+          'degree',
+          'semester',
+          'path',
+          'uid',
+          'userName',
+          'userEmail',
+          'isGuest',
+          'device',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'sessionId',
+          'eventType',
+          'label',
+          'path',
+          'uid',
+          'userName',
+          'isGuest',
+          'device',
+          'createdAt'
+        ]) &&
+        validStringLength('sessionId', 8, 64) &&
+        data.eventType is string &&
+        data.eventType in [
+          'visit',
+          'login',
+          'guest_enter',
+          'page_view',
+          'subject_open',
+          'tab_switch',
+          'pdf_open',
+          'pdf_download',
+          'video_play',
+          'mock_submit',
+          'flashcard_review',
+          'search'
+        ] &&
+        validStringLength('label', 1, 160) &&
+        isValidOptionalString('subjectCode', 0, 40) &&
+        isValidOptionalString('degree', 0, 10) &&
+        (!('semester' in data) || (data.semester is int && data.semester >= 0 && data.semester <= 8)) &&
+        validStringLength('path', 1, 200) &&
+        validStringLength('uid', 1, 128) &&
+        validStringLength('userName', 1, 80) &&
+        isValidOptionalString('userEmail', 0, 254) &&
+        data.isGuest is bool &&
+        data.device is string &&
+        data.device in ['mobile', 'tablet', 'desktop'] &&
+        isValidTimestampOrDateString(data.createdAt);
     }
 
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
-    // User profile documents: strictly owner-only access, no public listing or cross-user access
+    // User profile documents: owner access for reads/writes, plus admin read access
     match /users/{userId} {
-      allow read: if isOwner(userId);
+      allow read: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId) &&
         uidUnchanged() &&
         isValidUserProfile(request.resource.data, userId);
@@ -156,6 +319,21 @@ service cloud.firestore {
         isValidUserProfile(request.resource.data, userId) &&
         (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
       allow delete: if isOwner(userId);
+    }
+
+    // Analytics session tracking: admin-only read/delete, strictly validated guest/user writes
+    match /analytics_sessions/{sessionId} {
+      allow read, delete: if isAdmin();
+      allow create: if isValidAnalyticsSession(request.resource.data, sessionId);
+      allow update: if isValidAnalyticsSession(request.resource.data, sessionId) &&
+        areImmutableFieldsUnchanged(['sessionId', 'startedAt']);
+    }
+
+    // Analytics event log: admin-only read/delete, immutable append-only creates
+    match /analytics_events/{eventId} {
+      allow read, delete: if isAdmin();
+      allow create: if isValidAnalyticsEvent(request.resource.data);
+      allow update: if false;
     }
 
     // Default deny all other reads and writes

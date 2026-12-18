@@ -9,13 +9,7 @@ import {
   type Auth,
   type User,
 } from 'firebase/auth';
-import {
-  doc,
-  getDoc,
-  getFirestore,
-  setDoc,
-  type Firestore,
-} from 'firebase/firestore';
+import type { Firestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
@@ -37,7 +31,6 @@ let db: Firestore | null = null;
 if (isFirebaseConfigured) {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
-  db = getFirestore(app);
 }
 
 const googleProvider = new GoogleAuthProvider();
@@ -60,6 +53,17 @@ export interface UserProfile {
   electiveChoices: Record<string, string>;
   createdAt: string;
   updatedAt: string;
+  lastSeenAt?: string;
+  loginCount?: number;
+}
+
+export async function getFirestoreDb(): Promise<Firestore | null> {
+  if (!app) return null;
+  if (!db) {
+    const { getFirestore } = await import('firebase/firestore');
+    db = getFirestore(app);
+  }
+  return db;
 }
 
 export async function signInWithGoogle() {
@@ -86,15 +90,20 @@ export function subscribeToAuth(cb: (user: User | null) => void) {
 }
 
 export async function getUserProfile(uid: string): Promise<UserProfile | null> {
-  if (!db) return null;
-  const snap = await getDoc(doc(db, 'users', uid));
+  const firestore = await getFirestoreDb();
+  if (!firestore) return null;
+  const { doc, getDoc } = await import('firebase/firestore');
+  const snap = await getDoc(doc(firestore, 'users', uid));
   if (!snap.exists()) return null;
   return snap.data() as UserProfile;
 }
 
 export async function saveUserProfile(profile: UserProfile): Promise<void> {
-  if (!db) throw new Error('Firestore is not configured yet.');
+  const firestore = await getFirestoreDb();
+  if (!firestore) throw new Error('Firestore is not configured yet.');
+  const { doc, setDoc } = await import('firebase/firestore');
   const cleanName = profile.displayName.trim().slice(0, 80) || 'Student';
+  const now = new Date().toISOString();
   const payload: UserProfile = {
     uid: profile.uid,
     displayName: cleanName,
@@ -105,8 +114,36 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
     specialization: profile.specialization.slice(0, 60),
     honoursTrack: profile.honoursTrack.slice(0, 30),
     electiveChoices: profile.electiveChoices ?? {},
-    createdAt: profile.createdAt || new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: profile.createdAt || now,
+    updatedAt: now,
+    lastSeenAt: now,
+    loginCount: Math.max(1, profile.loginCount ?? 1),
   };
-  await setDoc(doc(db, 'users', profile.uid), payload);
+  await setDoc(doc(firestore, 'users', profile.uid), payload);
+}
+
+export async function touchUserLogin(user: User): Promise<void> {
+  const firestore = await getFirestoreDb();
+  if (!firestore) return;
+  try {
+    const { doc, getDoc, setDoc } = await import('firebase/firestore');
+    const ref = doc(firestore, 'users', user.uid);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const prev = snap.data() as Partial<UserProfile>;
+    const nextCount =
+      typeof prev.loginCount === 'number' && Number.isFinite(prev.loginCount)
+        ? Math.min(1000000, prev.loginCount + 1)
+        : 1;
+    await setDoc(
+      ref,
+      {
+        lastSeenAt: new Date().toISOString(),
+        loginCount: nextCount,
+      },
+      { merge: true }
+    );
+  } catch {
+    // Non-blocking login telemetry
+  }
 }

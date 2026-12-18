@@ -20,6 +20,7 @@ import {
   type PyqEntry,
 } from '../data/pyqCatalog';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
+import { trackEvent } from '../lib/analytics';
 
 interface PyqHubProps {
   initialDegree: DegreeKey;
@@ -300,7 +301,16 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
                   <button
                     type="button"
                     className="download-syllabus-btn pyq-preview-btn"
-                    onClick={() => setPreviewDoc(item)}
+                    onClick={() => {
+                      setPreviewDoc(item);
+                      trackEvent('pdf_open', {
+                        label: `${item.subjectCode} · ${item.title}`,
+                        subjectCode: item.subjectCode,
+                        degree: item.degree,
+                        semester: item.semester,
+                        path: item.url,
+                      });
+                    }}
                   >
                     <Eye size={15} /> Preview &amp; Download PDF
                   </button>

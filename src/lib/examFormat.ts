@@ -1,6 +1,5 @@
 import type { SubjectItem } from '../data/syllabus';
-import { SEM1_MOCKS, type MockQuestion } from '../data/sem1Mocks';
-import { INDIAN_CONSTITUTION_MCQS } from '../data/indianConstitutionMcqs';
+export { getObjectiveMcqCount } from './subjectBadges';
 
 export type ExamFormat = 'theory-75' | 'objective-mcq' | 'practical-project';
 
@@ -20,16 +19,6 @@ export function getExamFormat(subject: Pick<SubjectItem, 'id' | 'code' | 'theory
     return 'practical-project';
   }
   return 'theory-75';
-}
-
-export function getObjectiveMockBank(subjectId: string): MockQuestion[] | null {
-  if (subjectId === 'bca-1006t' || subjectId === 'bba-vac101') {
-    return SEM1_MOCKS['bca-1006t'] ?? null;
-  }
-  if (subjectId === 'bca-2006t' || subjectId === 'bba-vac201') {
-    return INDIAN_CONSTITUTION_MCQS;
-  }
-  return null;
 }
 
 export function getExamFormatBadge(format: ExamFormat): string {

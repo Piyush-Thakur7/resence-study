@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowRight,
@@ -33,10 +33,12 @@ import {
   BBA_SPECIALIZATION_LABELS,
   BBA_SUBJECTS,
 } from './data/bbaSyllabus';
-import { getSubjectFlashcards } from './data/allFlashcards';
-import { getSubjectVideos } from './data/subjectVideos';
 import type { TabKey } from './components/SubjectWorkspace';
 import type { AboutSubTab } from './components/AboutHub';
+
+const preloadSubjectWorkspace = () => {
+  void import('./components/SubjectWorkspace');
+};
 
 const SubjectWorkspace = lazy(() =>
   import('./components/SubjectWorkspace').then((m) => ({ default: m.SubjectWorkspace }))
@@ -50,7 +52,9 @@ const FlashcardsHub = lazy(() =>
   import('./components/FlashcardsHub').then((m) => ({ default: m.FlashcardsHub }))
 );
 import { SidebarProgressCard, UpdatesPopover } from './components/DashboardWidgets';
-import { getExamFormat, getObjectiveMockBank, type ExamFormat } from './lib/examFormat';
+import { getExamFormat, getObjectiveMcqCount, type ExamFormat } from './lib/examFormat';
+import { hasSubjectFlashcards, hasSubjectVideos } from './lib/subjectBadges';
+import { setAnalyticsActor, trackEvent, trackVisit } from './lib/analytics';
 import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
 import { ResenceLogo } from './components/ResenceLogo';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
@@ -65,6 +69,7 @@ import {
   isFirebaseConfigured,
   signOutUser,
   subscribeToAuth,
+  touchUserLogin,
   type DegreeKey,
   type UserProfile,
 } from './lib/firebase';
@@ -93,7 +98,7 @@ const VALID_TRACKS: HonoursTrackKey[] = ['honours', 'honours-research'];
 type FormatFilter = 'all' | 'theory-75' | 'objective-mcq';
 
 function defaultTabForSubject(sub: SubjectItem): TabKey {
-  return getExamFormat(sub) === 'objective-mcq' && (getObjectiveMockBank(sub.id)?.length ?? 0) > 0
+  return getExamFormat(sub) === 'objective-mcq' && getObjectiveMcqCount(sub.id) > 0
     ? 'mock'
     : 'notes';
 }
@@ -161,7 +166,14 @@ function buildUrl(next: RouteState): string {
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
-  const [authReady, setAuthReady] = useState(!isFirebaseConfigured);
+  const [authReady, setAuthReady] = useState(() => {
+    if (!isFirebaseConfigured || typeof window === 'undefined') return true;
+    try {
+      return window.localStorage.getItem('resence_has_session') !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -169,6 +181,7 @@ export function App() {
   const [guestMode, setGuestMode] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const loginTrackedRef = useRef<string | null>(null);
 
   const initial = useMemo(() => parseRouteFromLocation(), []);
   const [degree, setDegree] = useState<DegreeKey>(initial.degree);
@@ -205,6 +218,11 @@ export function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
+  // Track initial portal visit cleanly on idle after first paint
+  useEffect(() => {
+    trackVisit();
+  }, []);
+
   // Firebase Auth listener with failsafe timeouts so slow/blocked networks never stall startup
   useEffect(() => {
     if (!isFirebaseConfigured) return;
@@ -219,15 +237,38 @@ export function App() {
       setUser(u);
       setAuthReady(true);
       if (u) {
+        try {
+          window.localStorage.setItem('resence_has_session', '1');
+        } catch {
+          // Ignore storage restriction
+        }
         setGuestMode(false);
         setProfileLoading(true);
+        const fallbackName = u.displayName || u.email || 'Student';
+        setAnalyticsActor({
+          uid: u.uid,
+          userName: fallbackName,
+          userEmail: u.email || '',
+          isGuest: false,
+        });
+        void touchUserLogin(u);
+        let loadedProfile: UserProfile | null = null;
         try {
           const p = await Promise.race<UserProfile | null>([
             getUserProfile(u.uid),
             new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 4000)),
           ]);
+          loadedProfile = p;
           setProfile(p);
           if (p) {
+            setAnalyticsActor({
+              uid: u.uid,
+              userName: p.displayName || fallbackName,
+              userEmail: p.email || u.email || '',
+              isGuest: false,
+              degree: p.degree,
+              semester: p.semester,
+            });
             const pSpec =
               p.degree === 'bca' && VALID_SPECS.includes(p.specialization as SpecializationKey)
                 ? (p.specialization as SpecializationKey)
@@ -253,12 +294,35 @@ export function App() {
               window.history.replaceState(null, '', targetUrl);
             }
           }
+          if (loginTrackedRef.current !== u.uid) {
+            loginTrackedRef.current = u.uid;
+            trackEvent('login', {
+              label: loadedProfile?.displayName || fallbackName,
+              degree: loadedProfile?.degree,
+              semester: loadedProfile?.semester,
+              countAsClick: false,
+            });
+          }
         } catch {
           setProfile(null);
         } finally {
           setProfileLoading(false);
         }
       } else {
+        loginTrackedRef.current = null;
+        try {
+          window.localStorage.removeItem('resence_has_session');
+        } catch {
+          // Ignore storage restriction
+        }
+        setAnalyticsActor({
+          uid: 'guest',
+          userName: 'Guest Visitor',
+          userEmail: '',
+          isGuest: true,
+          degree: '',
+          semester: 0,
+        });
         setProfile(null);
       }
     });
@@ -326,6 +390,31 @@ export function App() {
       setProgressTick((t) => t + 1);
 
       const url = buildUrl(next);
+      if (patch.subjectId) {
+        const subObj =
+          (next.degree === 'bba' ? BBA_SUBJECTS : BCA_SUBJECTS).find(
+            (s) => s.id === patch.subjectId
+          ) ??
+          BCA_SUBJECTS.find((s) => s.id === patch.subjectId) ??
+          BBA_SUBJECTS.find((s) => s.id === patch.subjectId);
+        if (subObj) {
+          trackEvent('subject_open', {
+            label: `${subObj.code} · ${subObj.title}`,
+            subjectCode: subObj.code,
+            degree: next.degree,
+            semester: subObj.semester,
+            path: url,
+          });
+        }
+      } else if (patch.view && patch.view !== 'home') {
+        trackEvent('page_view', {
+          label: `Hub: ${patch.view}`,
+          degree: next.degree,
+          semester: next.sem,
+          path: url,
+        });
+      }
+
       if (url !== `${window.location.pathname}${window.location.search}`) {
         if (replace) window.history.replaceState(null, '', url);
         else window.history.pushState(null, '', url);
@@ -414,7 +503,19 @@ export function App() {
   }
 
   if (!user && !guestMode) {
-    return <LoginGate onGuestContinue={() => setGuestMode(true)} />;
+    return (
+      <LoginGate
+        onGuestContinue={() => {
+          setGuestMode(true);
+          setAnalyticsActor({
+            isGuest: true,
+            userName: 'Guest Visitor',
+            userEmail: '',
+          });
+          trackEvent('guest_enter', { label: 'Guest Portal Entry' });
+        }}
+      />
+    );
   }
 
   if (user && (!profile || editingProfile)) {
@@ -1018,11 +1119,11 @@ function SubjectCard({
   const Icon = visual.icon;
   const format: ExamFormat = getExamFormat(subject);
   const isObjective = format === 'objective-mcq';
-  const mcqCount = isObjective ? getObjectiveMockBank(subject.id)?.length ?? 0 : 0;
+  const mcqCount = isObjective ? getObjectiveMcqCount(subject.id) : 0;
   const hasNotesPdf = (subject.noteDocs?.length ?? 0) > 0;
   const paperCount = subject.modelPaperDocs?.length ?? 0;
-  const hasVideo = getSubjectVideos(subject).length > 0;
-  const hasFlashcards = getSubjectFlashcards(subject).length > 0;
+  const hasVideo = hasSubjectVideos(subject.id) || subject.videos.length > 0;
+  const hasFlashcards = hasSubjectFlashcards(subject.id);
   const formatLabel = isObjective
     ? 'Objective MCQ'
     : format === 'practical-project'
@@ -1034,6 +1135,8 @@ function SubjectCard({
       type="button"
       className="subject-card card-stagger"
       style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
+      onMouseEnter={preloadSubjectWorkspace}
+      onFocus={preloadSubjectWorkspace}
       onClick={onOpen}
     >
       <div>
