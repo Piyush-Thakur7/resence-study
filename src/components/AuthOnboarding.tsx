@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { BookOpen, FileText, Layers, Moon, PlayCircle, Sun } from 'lucide-react';
 import { ResenceLogo } from './ResenceLogo';
 import type { User } from 'firebase/auth';
 import {
@@ -23,14 +23,25 @@ interface LoginGateProps {
   onOpenPrivacy?: () => void;
 }
 
-const PREVIEW_ITEMS = [
-  { key: 'subjects', label: 'Subjects', detail: 'Unit-wise notes for every semester.' },
-  { key: 'papers', label: 'Model Papers', detail: 'Solved papers and question banks.' },
-  { key: 'videos', label: 'Videos', detail: 'Playlists mapped to your syllabus.' },
-  { key: 'guide', label: 'Exam Guide', detail: 'Prep plans, flashcards and aptitude.' },
-] as const;
+type LandingVariant = 'a' | 'b';
 
-type PreviewKey = (typeof PREVIEW_ITEMS)[number]['key'];
+function getLandingVariant(): LandingVariant {
+  if (typeof window === 'undefined') return 'a';
+  const isLocalHost =
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    import.meta.env.DEV;
+  if (!isLocalHost) return 'a';
+  const q = new URLSearchParams(window.location.search).get('variant');
+  return q === 'b' ? 'b' : 'a';
+}
+
+const FEATURE_ROW = [
+  { label: 'Notes', icon: BookOpen },
+  { label: 'Videos', icon: PlayCircle },
+  { label: 'Practice papers', icon: FileText },
+  { label: 'Flashcards', icon: Layers },
+] as const;
 
 function friendlyAuthError(err: unknown): string {
   const raw = err instanceof Error ? `${err.name} ${err.message}` : String(err ?? '');
@@ -58,7 +69,7 @@ export function LoginGate({
 }: LoginGateProps) {
   const [busy, setBusy] = useState<'google' | 'github' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [previewTab, setPreviewTab] = useState<PreviewKey>('subjects');
+  const variant = getLandingVariant();
   const currentYear = new Date().getFullYear();
 
   const handleLogin = async (provider: 'google' | 'github') => {
@@ -75,13 +86,99 @@ export function LoginGate({
     }
   };
 
-  const activeItem = PREVIEW_ITEMS.find((p) => p.key === previewTab) ?? PREVIEW_ITEMS[0];
+  const authButtonsBlock = (
+    <>
+      <h2 id="rs-auth-heading" className="rs-auth-heading">
+        Let&apos;s get started
+      </h2>
+      <p className="rs-auth-sub">Sign in to save your progress across devices.</p>
+
+      <div className="rs-auth-actions">
+        {!isFirebaseConfigured ? (
+          <p className="rs-auth-offline" role="status">
+            Sign-in is offline right now. Continue as guest to open all study materials.
+          </p>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="rs-btn rs-btn-google"
+              disabled={busy !== null}
+              onClick={() => handleLogin('google')}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.7 2.87c2.16-2 3.72-4.94 3.72-8.69z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.7-2.87c-1.08.72-2.45 1.16-4.23 1.16-3.35 0-6.19-2.26-7.2-5.3l-3.67 2.85C3.26 21.31 7.31 24 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M4.94 14.54A7.2 7.2 0 014.56 12c0-.88.15-1.74.38-2.54L1.27 6.61A11.96 11.96 0 000 12c0 1.94.46 3.77 1.27 5.39l3.67-2.85z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.31 0 3.26 2.69 1.27 6.61l3.67 2.85C5.81 6.86 8.65 5 12 5z"
+                />
+              </svg>
+              <span>{busy === 'google' ? 'Connecting Google…' : 'Continue with Google'}</span>
+            </button>
+
+            <button
+              type="button"
+              className="rs-btn rs-btn-github"
+              disabled={busy !== null}
+              onClick={() => handleLogin('github')}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+              </svg>
+              <span>{busy === 'github' ? 'Connecting GitHub…' : 'Continue with GitHub'}</span>
+            </button>
+          </>
+        )}
+
+        <div className="rs-divider" aria-hidden="true">
+          <span>or</span>
+        </div>
+
+        <button
+          type="button"
+          className="rs-btn rs-btn-guest"
+          disabled={busy !== null}
+          onClick={onGuestContinue}
+        >
+          Continue as guest
+        </button>
+      </div>
+
+      {(error || externalNotice) && (
+        <p className="rs-auth-error" role="alert">
+          {error || externalNotice}
+        </p>
+      )}
+    </>
+  );
 
   return (
-    <div className="rs-landing">
+    <div className={`rs-landing rs-variant-${variant}`}>
       <header className="rs-landing-header">
         <a href="/" className="rs-landing-brand" aria-label="Resence Study home">
-          <ResenceLogo size={28} />
+          <span className="rs-logo-desktop">
+            <ResenceLogo size={38} />
+          </span>
+          <span className="rs-logo-mobile">
+            <ResenceLogo size={34} />
+          </span>
           <span className="rs-landing-wordmark">Resence Study</span>
         </a>
 
@@ -93,125 +190,50 @@ export function LoginGate({
             aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
             title={theme === 'light' ? 'Dark mode' : 'Light mode'}
           >
-            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
           </button>
         )}
       </header>
 
-      <main className="rs-landing-main">
-        <section className="rs-landing-intro" aria-labelledby="rs-hero-heading">
-          <h1 id="rs-hero-heading" className="rs-hero-title">
-            Your college companion.
-          </h1>
-          <p className="rs-hero-sub">From your first lecture to your final exam.</p>
-          <p className="rs-hero-programs">CCSU · BCA &amp; BBA</p>
-        </section>
+      {variant === 'b' ? (
+        <main className="rs-centered-main">
+          <section className="rs-centered-hero" aria-labelledby="rs-hero-heading">
+            <h1 id="rs-hero-heading" className="rs-hero-title">
+              Your college <em className="rs-hero-accent">companion.</em>
+            </h1>
+            <p className="rs-hero-sub">From your first lecture to your final exam.</p>
+          </section>
 
-        <section className="rs-landing-auth-wrap" aria-labelledby="rs-auth-heading">
-          <div className="rs-auth-card">
-            <h2 id="rs-auth-heading" className="rs-auth-heading">
-              Let&apos;s get started
-            </h2>
-            <p className="rs-auth-sub">Sign in to save your progress across devices.</p>
+          <section className="rs-centered-auth" aria-labelledby="rs-auth-heading">
+            {authButtonsBlock}
+          </section>
+        </main>
+      ) : (
+        <main className="rs-landing-main">
+          <section className="rs-landing-intro" aria-labelledby="rs-hero-heading">
+            <h1 id="rs-hero-heading" className="rs-hero-title">
+              Your college <em className="rs-hero-accent">companion.</em>
+            </h1>
+            <p className="rs-hero-sub">From your first lecture to your final exam.</p>
 
-            <div className="rs-auth-actions">
-              {!isFirebaseConfigured ? (
-                <p className="rs-auth-offline" role="status">
-                  Sign-in is offline right now. Continue as guest to open all study materials.
-                </p>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="rs-btn rs-btn-google"
-                    disabled={busy !== null}
-                    onClick={() => handleLogin('google')}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="#4285F4"
-                        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.7 2.87c2.16-2 3.72-4.94 3.72-8.69z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.7-2.87c-1.08.72-2.45 1.16-4.23 1.16-3.35 0-6.19-2.26-7.2-5.3l-3.67 2.85C3.26 21.31 7.31 24 12 24z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M4.94 14.54A7.2 7.2 0 014.56 12c0-.88.15-1.74.38-2.54L1.27 6.61A11.96 11.96 0 000 12c0 1.94.46 3.77 1.27 5.39l3.67-2.85z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.31 0 3.26 2.69 1.27 6.61l3.67 2.85C5.81 6.86 8.65 5 12 5z"
-                      />
-                    </svg>
-                    <span>{busy === 'google' ? 'Connecting Google…' : 'Continue with Google'}</span>
-                  </button>
+            <ul className="rs-feature-row" aria-label="What is inside Resence Study">
+              {FEATURE_ROW.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.label} className="rs-feature-item">
+                    <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
 
-                  <button
-                    type="button"
-                    className="rs-btn rs-btn-github"
-                    disabled={busy !== null}
-                    onClick={() => handleLogin('github')}
-                  >
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      aria-hidden="true"
-                    >
-                      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-                    </svg>
-                    <span>{busy === 'github' ? 'Connecting GitHub…' : 'Continue with GitHub'}</span>
-                  </button>
-                </>
-              )}
-
-              <div className="rs-divider" aria-hidden="true">
-                <span>or</span>
-              </div>
-
-              <button
-                type="button"
-                className="rs-btn rs-btn-guest"
-                disabled={busy !== null}
-                onClick={onGuestContinue}
-              >
-                Continue as guest
-              </button>
-            </div>
-
-            {(error || externalNotice) && (
-              <p className="rs-auth-error" role="alert">
-                {error || externalNotice}
-              </p>
-            )}
-          </div>
-        </section>
-
-        <section className="rs-preview" aria-label="Workspace overview">
-          <div className="rs-preview-top">
-            <div className="rs-preview-tabs" role="tablist" aria-label="Study resources">
-              {PREVIEW_ITEMS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={previewTab === item.key}
-                  className={`rs-preview-tab ${previewTab === item.key ? 'active' : ''}`}
-                  onClick={() => setPreviewTab(item.key)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="rs-preview-detail" role="tabpanel">
-            {activeItem.detail}
-          </div>
-        </section>
-      </main>
+          <section className="rs-landing-auth-wrap" aria-labelledby="rs-auth-heading">
+            <div className="rs-auth-card">{authButtonsBlock}</div>
+          </section>
+        </main>
+      )}
 
       <footer className="rs-landing-footer">
         <span className="rs-footer-sentiment">Made for students, by students.</span>
