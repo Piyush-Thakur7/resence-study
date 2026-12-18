@@ -23,19 +23,6 @@ interface LoginGateProps {
   onOpenPrivacy?: () => void;
 }
 
-type LandingVariant = 'a' | 'b';
-
-function getLandingVariant(): LandingVariant {
-  if (typeof window === 'undefined') return 'a';
-  const isLocalHost =
-    window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1' ||
-    import.meta.env.DEV;
-  if (!isLocalHost) return 'a';
-  const q = new URLSearchParams(window.location.search).get('variant');
-  return q === 'b' ? 'b' : 'a';
-}
-
 const FEATURE_ROW = [
   { label: 'Notes', icon: BookOpen },
   { label: 'Videos', icon: PlayCircle },
@@ -69,7 +56,6 @@ export function LoginGate({
 }: LoginGateProps) {
   const [busy, setBusy] = useState<'google' | 'github' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const variant = getLandingVariant();
   const currentYear = new Date().getFullYear();
 
   const handleLogin = async (provider: 'google' | 'github') => {
@@ -170,7 +156,7 @@ export function LoginGate({
   );
 
   return (
-    <div className={`rs-landing rs-variant-${variant}`}>
+    <div className="rs-landing">
       <header className="rs-landing-header">
         <a href="/" className="rs-landing-brand" aria-label="Resence Study home">
           <span className="rs-logo-desktop">
@@ -195,45 +181,30 @@ export function LoginGate({
         )}
       </header>
 
-      {variant === 'b' ? (
-        <main className="rs-centered-main">
-          <section className="rs-centered-hero" aria-labelledby="rs-hero-heading">
-            <h1 id="rs-hero-heading" className="rs-hero-title">
-              Your college <em className="rs-hero-accent">companion.</em>
-            </h1>
-            <p className="rs-hero-sub">From your first lecture to your final exam.</p>
-          </section>
+      <main className="rs-landing-main">
+        <section className="rs-landing-intro" aria-labelledby="rs-hero-heading">
+          <h1 id="rs-hero-heading" className="rs-hero-title">
+            Your college <em className="rs-hero-accent">companion.</em>
+          </h1>
+          <p className="rs-hero-sub">From your first lecture to your final exam.</p>
 
-          <section className="rs-centered-auth" aria-labelledby="rs-auth-heading">
-            {authButtonsBlock}
-          </section>
-        </main>
-      ) : (
-        <main className="rs-landing-main">
-          <section className="rs-landing-intro" aria-labelledby="rs-hero-heading">
-            <h1 id="rs-hero-heading" className="rs-hero-title">
-              Your college <em className="rs-hero-accent">companion.</em>
-            </h1>
-            <p className="rs-hero-sub">From your first lecture to your final exam.</p>
+          <ul className="rs-feature-row" aria-label="What is inside Resence Study">
+            {FEATURE_ROW.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.label} className="rs-feature-item">
+                  <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-            <ul className="rs-feature-row" aria-label="What is inside Resence Study">
-              {FEATURE_ROW.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.label} className="rs-feature-item">
-                    <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          <section className="rs-landing-auth-wrap" aria-labelledby="rs-auth-heading">
-            <div className="rs-auth-card">{authButtonsBlock}</div>
-          </section>
-        </main>
-      )}
+        <section className="rs-landing-auth-wrap" aria-labelledby="rs-auth-heading">
+          <div className="rs-auth-card">{authButtonsBlock}</div>
+        </section>
+      </main>
 
       <footer className="rs-landing-footer">
         <span className="rs-footer-sentiment">Made for students, by students.</span>
