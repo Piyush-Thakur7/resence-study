@@ -730,6 +730,16 @@ const RAW_SUBJECTS: SubjectItem[] = [
     specialization: 'group-a',
     videos: [],
     youtubeSearchQuery: 'Feature Engineering Missing Values Encoding Scaling PCA Python ML',
+    noteDocs: [
+      { title: 'Feature Engineering Theory Notes (44 Pages)', url: '/resources/sem3/BCA3004T_EndSem_Notes.pdf' },
+    ],
+    modelPaperDocs: [
+      { title: 'Model Paper 1 (Core — Solved)', url: '/resources/sem3/BCA_3004T_Model_Paper_1_Most_Probable.pdf' },
+      { title: 'Model Paper 2 (Core — Solved)', url: '/resources/sem3/BCA_3004T_Model_Paper_2_Most_Probable.pdf' },
+      { title: 'Model Paper 3 (Core — Solved)', url: '/resources/sem3/BCA_3004T_Model_Paper_3_Most_Probable.pdf' },
+      { title: 'Model Paper 4 (Extreme — Solved)', url: '/resources/sem3/BCA_3004T_Model_Paper_4_Extreme.pdf' },
+      { title: 'Model Paper 5 (Extreme — Solved)', url: '/resources/sem3/BCA_3004T_Model_Paper_5_Extreme.pdf' },
+    ],
     unitNotes: [
       { unit: 'Preprocessing & Transformation', topics: 'Missing value imputation, outlier handling, normalization/standardization, log transform, One-Hot & Label encoding, tokenization/lemmatization.' },
     ],
@@ -1828,7 +1838,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
   },
 ];
 
-const CUSTOM_PDF_SUBJECTS = new Set(['bca-3001t', 'bca-3002t', 'bca-3003t', 'bca-3008c']);
+const CUSTOM_PDF_SUBJECTS = new Set(['bca-3001t', 'bca-3002t', 'bca-3003t', 'bca-3004t', 'bca-3008c']);
 
 function normalizeResourceCode(sub: SubjectItem): string {
   if (sub.id === 'bca-1005t-nptel') return 'BCA1005T';

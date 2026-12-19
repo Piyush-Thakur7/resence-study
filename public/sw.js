@@ -1,5 +1,5 @@
-const CACHE_NAME = 'resence-study-v10';
-const PDF_CACHE = 'resence-pdfs-v1';
+const CACHE_NAME = 'resence-study-v11';
+const PDF_CACHE = 'resence-pdfs-v2';
 const APP_SHELL = ['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 const OFFLINE_HTML = `<!doctype html>
