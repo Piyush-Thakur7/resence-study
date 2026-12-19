@@ -51,11 +51,6 @@ interface ExtractedBlock {
   text: string;
 }
 
-interface UnitJumpTarget {
-  label: string;
-  page: number;
-}
-
 const READER_PREFS_KEY = 'resence_pdf_reader_v1';
 
 function loadReaderPrefs(): ReaderPrefs {
@@ -191,7 +186,6 @@ export function PdfCanvasViewer({
   const [readingMode, setReadingMode] = useState(false);
   const [readerBlocks, setReaderBlocks] = useState<ExtractedBlock[]>([]);
   const [readerLoading, setReaderLoading] = useState(false);
-  const [unitJumps, setUnitJumps] = useState<UnitJumpTarget[]>([]);
   const [resumedBanner, setResumedBanner] = useState<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -266,7 +260,6 @@ export function PdfCanvasViewer({
     setLoading(true);
     setError(null);
     setNumPages(0);
-    setUnitJumps([]);
     setResumedBanner(null);
 
     const fetchBytesWithRetry = async (url: string): Promise<Uint8Array> => {
@@ -320,30 +313,6 @@ export function PdfCanvasViewer({
             path: activeDoc.url,
             countAsClick: false,
           });
-        }
-
-        // Extract outline bookmarks if embedded in PDF for quick unit-wise jumping
-        try {
-          const outline = await pdf.getOutline();
-          if (!cancelled && outline && outline.length > 0) {
-            const jumps: UnitJumpTarget[] = [];
-            for (const item of outline.slice(0, 12)) {
-              if (!item.title) continue;
-              let dest = item.dest;
-              if (typeof dest === 'string') {
-                dest = await pdf.getDestination(dest);
-              }
-              if (Array.isArray(dest) && dest[0]) {
-                const idx = await pdf.getPageIndex(dest[0] as Parameters<typeof pdf.getPageIndex>[0]);
-                jumps.push({ label: item.title.slice(0, 28), page: idx + 1 });
-              }
-            }
-            if (!cancelled && jumps.length > 0) {
-              setUnitJumps(jumps);
-            }
-          }
-        } catch {
-          // Outline optional
         }
       })
       .catch((err) => {
@@ -524,19 +493,6 @@ export function PdfCanvasViewer({
       >
         <div className="viewer-toolbar">
           <div className="viewer-controls">
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={pageNum <= 1}
-              onClick={() => {
-                setResumedBanner(null);
-                setPageNum((p) => Math.max(1, p - 1));
-              }}
-              aria-label="Previous page"
-            >
-              <ChevronLeft size={15} />
-            </button>
-
             <form
               className="page-jump-form"
               onSubmit={(e) => {
@@ -556,19 +512,6 @@ export function PdfCanvasViewer({
               />
               <span className="page-jump-total">/ {numPages || '—'}</span>
             </form>
-
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={pageNum >= numPages}
-              onClick={() => {
-                setResumedBanner(null);
-                setPageNum((p) => Math.min(numPages, p + 1));
-              }}
-              aria-label="Next page"
-            >
-              <ChevronRight size={15} />
-            </button>
 
             <button
               type="button"
@@ -684,7 +627,7 @@ export function PdfCanvasViewer({
           </div>
         </div>
 
-        {(resumedBanner || docBookmarks.length > 0 || unitJumps.length > 0) && (
+        {(resumedBanner || docBookmarks.length > 0) && (
           <div className="viewer-subbar">
             {resumedBanner && (
               <span className="viewer-resume-chip">
@@ -707,7 +650,7 @@ export function PdfCanvasViewer({
                 key={`bm-${bp}`}
                 type="button"
                 className={`pill-btn ${pageNum === bp ? 'active' : ''}`}
-                style={{ fontSize: '0.74rem', padding: '3px 9px' }}
+                style={{ fontSize: '0.74rem', padding: '3px 9px', flexShrink: 0 }}
                 onClick={() => {
                   setResumedBanner(null);
                   setPageNum(bp);
@@ -716,24 +659,11 @@ export function PdfCanvasViewer({
                 <Bookmark size={11} fill="currentColor" /> p.{bp}
               </button>
             ))}
-            {unitJumps.map((u) => (
-              <button
-                key={`u-${u.label}-${u.page}`}
-                type="button"
-                className={`pill-btn ${pageNum === u.page ? 'active' : ''}`}
-                style={{ fontSize: '0.74rem', padding: '3px 9px' }}
-                onClick={() => {
-                  setResumedBanner(null);
-                  setPageNum(u.page);
-                }}
-              >
-                {u.label} (p.{u.page})
-              </button>
-            ))}
           </div>
         )}
 
-        <div className={`viewer-canvas-area ${readingMode ? 'is-reading-mode' : ''}`} ref={areaRef}>
+        <div className="viewer-stage">
+          <div className={`viewer-canvas-area ${readingMode ? 'is-reading-mode' : ''}`} ref={areaRef}>
           {loading && (
             <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>Loading document…</p>
           )}
@@ -819,6 +749,38 @@ export function PdfCanvasViewer({
                 </button>
               </div>
             </article>
+          )}
+          </div>
+
+          {!loading && !error && !readingMode && numPages > 1 && (
+            <>
+              <button
+                type="button"
+                className="viewer-corner-nav prev"
+                disabled={pageNum <= 1}
+                onClick={() => {
+                  setResumedBanner(null);
+                  setPageNum((p) => Math.max(1, p - 1));
+                }}
+                aria-label="Previous page"
+                title="Previous page"
+              >
+                <ChevronLeft size={20} strokeWidth={2.2} />
+              </button>
+              <button
+                type="button"
+                className="viewer-corner-nav next"
+                disabled={pageNum >= numPages}
+                onClick={() => {
+                  setResumedBanner(null);
+                  setPageNum((p) => Math.min(numPages, p + 1));
+                }}
+                aria-label="Next page"
+                title="Next page"
+              >
+                <ChevronRight size={20} strokeWidth={2.2} />
+              </button>
+            </>
           )}
         </div>
       </div>
