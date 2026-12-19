@@ -743,6 +743,57 @@ html.dark .viewer-corner-nav:hover:not(:disabled),
   background: rgba(39, 39, 42, 0.96);
 }
 
+/* Impeccable Dark Mode Contrast & Mobile Polish */
+[data-theme='dark'] .pill-btn {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+[data-theme='dark'] .pill-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme='dark'] .pill-btn.active {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .page-jump-input {
+  background: var(--surface-subtle);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+[data-theme='dark'] .side-nav-item {
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .side-nav-item:hover {
+  color: #ffffff;
+}
+
+[data-theme='dark'] .side-nav-item.active {
+  color: var(--accent);
+}
+
+[data-theme='dark'] .mobile-bottom-dock {
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 640px) {
+  .subjects-hero-bar {
+    gap: 10px;
+  }
+
+  .sem-rail {
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 90%, transparent 100%);
+    padding-right: 18px;
+  }
+}
+
 .viewer-canvas-area canvas {
   display: block;
   flex-shrink: 0;
@@ -4086,10 +4137,11 @@ body {
     bottom: 0;
     z-index: 45;
     padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
-    background: var(--glass-bg-strong);
-    backdrop-filter: blur(20px) saturate(150%);
-    -webkit-backdrop-filter: blur(20px) saturate(150%);
-    border-top: 1px solid var(--glass-border);
+    background: var(--nav-bg);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -6px 22px rgba(15, 23, 42, 0.08);
   }
 
   .dock-item {
@@ -4159,7 +4211,10 @@ body {
   }
 
   .subjects-hero-bar .subjects-heading {
-    font-size: 1.32rem;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 1.24rem;
+    letter-spacing: -0.02em;
   }
 
   .fc-chip-name {

@@ -704,11 +704,17 @@ export function App() {
       className="profile-chip"
       onClick={() => setEditingProfile(true)}
       title="Edit profile"
+      aria-label="Edit profile"
     >
       <UserIcon size={14} /> <span className="profile-name">{firstName}</span>
     </button>
   ) : (
-    <button type="button" className="profile-chip" onClick={() => setGuestMode(false)}>
+    <button
+      type="button"
+      className="profile-chip"
+      onClick={() => setGuestMode(false)}
+      aria-label="Sign in"
+    >
       <UserIcon size={14} /> <span className="profile-name">Sign In</span>
     </button>
   );
