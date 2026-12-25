@@ -1,0 +1,48 @@
+name: CI — Lint, Typecheck, Tests & Firestore Rules
+
+on:
+  push:
+    branches: [main, staging, 'feat/**']
+  pull_request:
+    branches: [main, staging]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Secret-leak guard (no private keys in VITE_ env references)
+        run: |
+          if grep -rnE "VITE_.*(SECRET|PRIVATE|SERVICE_ACCOUNT|ADMIN_KEY|PASSWORD)" src/ index.html; then
+            echo "ERROR: Potential private secret exposed via VITE_ prefix."
+            exit 1
+          fi
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Typecheck & Production Build
+        run: npm run build
+
+      - name: Unit, UI & Resource Link Integrity Tests
+        run: npm test
+
+      - name: Firestore Security Rules Tests (Firebase Emulator Suite)
+        run: npm run test:rules:emulator
+
+      - name: Verify Config & Static Asset Backup Integrity
+        run: npm run backup:verify
