@@ -17,6 +17,13 @@ window.addEventListener('vite:preloadError', (event) => {
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
+    let reloadingForSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloadingForSw) return;
+      reloadingForSw = true;
+      window.location.reload();
+    });
+
     navigator.serviceWorker
       .register('/sw.js')
       .then((reg) => {
@@ -27,7 +34,6 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
               detail: {
                 apply: () => {
                   worker.postMessage({ type: 'SKIP_WAITING' });
-                  window.location.reload();
                 },
               },
             })

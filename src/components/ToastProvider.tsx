@@ -62,7 +62,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const tone: ToastTone = opts.tone ?? 'info';
       const durationMs = opts.durationMs ?? (opts.action ? 5500 : 3400);
 
-      setToasts((prev) => [...prev.slice(-2), { ...opts, id, tone }]);
+      setToasts((prev) => {
+        if (prev.length >= 3) {
+          for (const dropped of prev.slice(0, prev.length - 2)) {
+            const t = timersRef.current.get(dropped.id);
+            if (t !== undefined) {
+              window.clearTimeout(t);
+              timersRef.current.delete(dropped.id);
+            }
+          }
+        }
+        return [...prev.slice(-2), { ...opts, id, tone }];
+      });
 
       if (durationMs > 0) {
         const timer = window.setTimeout(() => {

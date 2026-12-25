@@ -17,8 +17,8 @@ import {
 import { deleteCurrentUserAccount, getCurrentAuthUser, signOutUser } from '../lib/firebase';
 import {
   clearAllOfflinePdfs,
+  computeStorageSummary,
   formatBytes,
-  getStorageSummary,
   listOfflinePdfs,
   removePdfOffline,
   savePdfOffline,
@@ -102,13 +102,13 @@ export function AboutHub({ initialTab = 'overview', onBack }: AboutHubProps) {
     if (subTab !== 'privacy') return;
     let active = true;
     const refreshOffline = async () => {
-      const [{ items, evictedCount: evicted }, summary] = await Promise.all([
-        listOfflinePdfs(),
-        getStorageSummary(),
-      ]);
+      const { items, evictedCount: evicted } = await listOfflinePdfs();
+      const summary = await computeStorageSummary(items);
       if (!active) return;
       setOfflineItems(items);
-      setEvictedCount(evicted);
+      if (evicted > 0) {
+        setEvictedCount((prev) => Math.max(prev, evicted));
+      }
       setStorageInfo(summary);
     };
     void refreshOffline();

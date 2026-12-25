@@ -34,11 +34,12 @@ const TELEMETRY_KEY = 'resence_subject_telemetry_v2';
 const FLASHCARDS_KEY = 'resence_flashcards_v1';
 const MOCKS_KEY = 'resence_mocks_v1';
 const BOOKMARKS_KEY = 'resence_bookmarked_subjects_v1';
-const BOOKMARKS_TS_KEY = 'resence_bookmarks_updated_at_v1';
+export const BOOKMARKS_TS_KEY = 'resence_bookmarks_updated_at_v1';
 const RECENT_KEY = 'resence_recent_subjects_v1';
 
 let pushTimer: number | null = null;
 let activeSyncUid: string | null = null;
+let initialSyncCompletedUid: string | null = null;
 
 function readJson<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
@@ -48,15 +49,6 @@ function readJson<T>(key: string, fallback: T): T {
     return JSON.parse(raw) as T;
   } catch {
     return fallback;
-  }
-}
-
-export function markBookmarksUpdatedNow(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(BOOKMARKS_TS_KEY, String(Date.now()));
-  } catch {
-    // Ignore
   }
 }
 
@@ -70,21 +62,35 @@ function getBookmarksUpdatedAt(): number {
   }
 }
 
+function sanitizeStringArray(arr: unknown, max: number): string[] {
+  if (!Array.isArray(arr)) return [];
+  return Array.from(
+    new Set(arr.filter((v): v is string => typeof v === 'string' && v.trim().length > 0))
+  ).slice(0, max);
+}
+
+function sanitizePageNumbers(arr: unknown): number[] {
+  if (!Array.isArray(arr)) return [];
+  return Array.from(
+    new Set(
+      arr.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1)
+    )
+  ).sort((a, b) => a - b);
+}
+
 function readLocalPdfDocs(): Record<string, SyncedPdfDocState> {
   const prefs = readJson<{
     docs?: Record<string, { lastPage?: number; bookmarks?: number[]; updatedAt?: number }>;
   }>(READER_PREFS_KEY, {});
   const out: Record<string, SyncedPdfDocState> = {};
-  const entries = Object.entries(prefs.docs ?? {}).slice(0, 60);
+  const entries = Object.entries(prefs.docs ?? {})
+    .sort(([, a], [, b]) => (b?.updatedAt || 0) - (a?.updatedAt || 0))
+    .slice(0, 60);
   for (const [url, val] of entries) {
     if (!val || typeof val !== 'object') continue;
     const lastPage =
       typeof val.lastPage === 'number' && val.lastPage >= 1 ? Math.floor(val.lastPage) : 1;
-    const bookmarks = Array.isArray(val.bookmarks)
-      ? Array.from(new Set(val.bookmarks.filter((n) => Number.isInteger(n) && n >= 1))).sort(
-          (a, b) => a - b
-        )
-      : [];
+    const bookmarks = sanitizePageNumbers(val.bookmarks);
     const updatedAt = typeof val.updatedAt === 'number' && val.updatedAt > 0 ? val.updatedAt : 0;
     out[url] = { lastPage, bookmarks, updatedAt };
   }
@@ -94,7 +100,9 @@ function readLocalPdfDocs(): Record<string, SyncedPdfDocState> {
 export function buildLocalProgressSnapshot(uid: string): ProgressSyncSnapshot {
   const telemetryAll = getAllTelemetry();
   const telemetry: Record<string, SubjectStudyTelemetry> = {};
-  for (const [k, v] of Object.entries(telemetryAll).slice(0, 60)) {
+  for (const [k, v] of Object.entries(telemetryAll)
+    .sort(([, a], [, b]) => (b?.lastStudiedAt || 0) - (a?.lastStudiedAt || 0))
+    .slice(0, 60)) {
     telemetry[k] = v;
   }
 
@@ -108,7 +116,9 @@ export function buildLocalProgressSnapshot(uid: string): ProgressSyncSnapshot {
 
   const mocksAll = getCompletedMocks();
   const mocks: Record<string, MockResult> = {};
-  for (const [k, v] of Object.entries(mocksAll).slice(0, 40)) {
+  for (const [k, v] of Object.entries(mocksAll)
+    .sort(([, a], [, b]) => (b?.completedAt || 0) - (a?.completedAt || 0))
+    .slice(0, 40)) {
     mocks[k] = v;
   }
 
@@ -130,127 +140,162 @@ export function buildLocalProgressSnapshot(uid: string): ProgressSyncSnapshot {
  * Deterministic, conflict-safe merge between local device progress and remote Firestore snapshot.
  * - Monotonic counters (`timeSpentSec`, `notesMaxPage`, `videosOpened`) keep the maximum.
  * - Completion flags (`notesReadEnd`, `papersReadEnd`) preserve completion via logical OR.
- * - PDF last-read page picks the entry with the newer `updatedAt` timestamp (fallback max page);
- *   PDF page bookmarks merge as a deduplicated union.
+ * - Flashcards preserve `'known'` mastery if either device mastered a card.
+ * - PDF last-read page picks the newer `updatedAt` timestamp (fallback max page); bookmarks union.
  * - Subject bookmarks honor the newer `bookmarksUpdatedAt` timestamp so deliberate removals stick.
+ * - Bounded maps sort by recency before slicing so newer remote entries are never dropped.
  */
 export function mergeProgressSnapshots(
   local: ProgressSyncSnapshot,
   remote: Partial<ProgressSyncSnapshot>
 ): ProgressSyncSnapshot {
   const remoteBookmarksTs =
-    typeof remote.bookmarksUpdatedAt === 'number' ? remote.bookmarksUpdatedAt : 0;
+    typeof remote.bookmarksUpdatedAt === 'number' && Number.isFinite(remote.bookmarksUpdatedAt)
+      ? remote.bookmarksUpdatedAt
+      : 0;
   const localBookmarksTs = local.bookmarksUpdatedAt || 0;
+  const remoteBookmarks = sanitizeStringArray(remote.bookmarkedSubjectIds, 60);
+  const localBookmarks = sanitizeStringArray(local.bookmarkedSubjectIds, 60);
 
   let bookmarkedSubjectIds: string[];
   let bookmarksUpdatedAt: number;
   if (remoteBookmarksTs > localBookmarksTs && Array.isArray(remote.bookmarkedSubjectIds)) {
-    bookmarkedSubjectIds = Array.from(new Set(remote.bookmarkedSubjectIds)).slice(0, 60);
+    bookmarkedSubjectIds = remoteBookmarks;
     bookmarksUpdatedAt = remoteBookmarksTs;
   } else if (localBookmarksTs > remoteBookmarksTs) {
-    bookmarkedSubjectIds = Array.from(new Set(local.bookmarkedSubjectIds)).slice(0, 60);
+    bookmarkedSubjectIds = localBookmarks;
     bookmarksUpdatedAt = localBookmarksTs;
   } else {
-    // Same or unset timestamp: safe union so neither device loses saved subjects
-    bookmarkedSubjectIds = Array.from(
-      new Set([...(local.bookmarkedSubjectIds ?? []), ...(remote.bookmarkedSubjectIds ?? [])])
-    ).slice(0, 60);
+    bookmarkedSubjectIds = sanitizeStringArray([...localBookmarks, ...remoteBookmarks], 60);
     bookmarksUpdatedAt = Math.max(localBookmarksTs, remoteBookmarksTs);
   }
 
-  // Merge PDF last-read page & bookmarks
-  const pdfDocs: Record<string, SyncedPdfDocState> = {};
-  const allPdfKeys = Array.from(
-    new Set([...Object.keys(local.pdfDocs ?? {}), ...Object.keys(remote.pdfDocs ?? {})])
-  ).slice(0, 60);
+  // Merge PDF last-read page & bookmarks, then keep top 60 most recently touched
+  const pdfMergedEntries: Array<[string, SyncedPdfDocState]> = [];
+  const allPdfKeys = new Set([
+    ...Object.keys(local.pdfDocs ?? {}),
+    ...Object.keys(remote.pdfDocs && typeof remote.pdfDocs === 'object' ? remote.pdfDocs : {}),
+  ]);
   for (const key of allPdfKeys) {
     const l = local.pdfDocs?.[key];
     const r = remote.pdfDocs?.[key];
     if (l && !r) {
-      pdfDocs[key] = l;
-    } else if (!l && r) {
-      pdfDocs[key] = {
-        lastPage: Math.max(1, Math.floor(r.lastPage || 1)),
-        bookmarks: Array.isArray(r.bookmarks) ? Array.from(new Set(r.bookmarks)).sort((a, b) => a - b) : [],
-        updatedAt: r.updatedAt || 0,
-      };
-    } else if (l && r) {
-      const mergedBookmarks = Array.from(
-        new Set([...(l.bookmarks ?? []), ...(r.bookmarks ?? [])])
-      ).sort((a, b) => a - b);
+      pdfMergedEntries.push([key, l]);
+    } else if (!l && r && typeof r === 'object') {
+      pdfMergedEntries.push([
+        key,
+        {
+          lastPage: Math.max(1, Math.floor(Number(r.lastPage) || 1)),
+          bookmarks: sanitizePageNumbers(r.bookmarks),
+          updatedAt: Number(r.updatedAt) || 0,
+        },
+      ]);
+    } else if (l && r && typeof r === 'object') {
+      const mergedBookmarks = sanitizePageNumbers([...(l.bookmarks ?? []), ...(r.bookmarks ?? [])]);
       const lTs = l.updatedAt || 0;
-      const rTs = r.updatedAt || 0;
-      const lastPage =
-        rTs > lTs
-          ? Math.max(1, Math.floor(r.lastPage || 1))
-          : lTs > rTs
-          ? Math.max(1, Math.floor(l.lastPage || 1))
-          : Math.max(l.lastPage || 1, r.lastPage || 1);
-      pdfDocs[key] = {
-        lastPage,
-        bookmarks: mergedBookmarks,
-        updatedAt: Math.max(lTs, rTs),
-      };
+      const rTs = Number(r.updatedAt) || 0;
+      const rPage = Math.max(1, Math.floor(Number(r.lastPage) || 1));
+      const lastPage = rTs > lTs ? rPage : lTs > rTs ? l.lastPage : Math.max(l.lastPage, rPage);
+      pdfMergedEntries.push([
+        key,
+        {
+          lastPage,
+          bookmarks: mergedBookmarks,
+          updatedAt: Math.max(lTs, rTs),
+        },
+      ]);
     }
   }
+  const pdfDocs: Record<string, SyncedPdfDocState> = Object.fromEntries(
+    pdfMergedEntries.sort(([, a], [, b]) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 60)
+  );
 
-  // Merge study telemetry monotonically
-  const telemetry: Record<string, SubjectStudyTelemetry> = {};
-  const allTelKeys = Array.from(
-    new Set([...Object.keys(local.telemetry ?? {}), ...Object.keys(remote.telemetry ?? {})])
-  ).slice(0, 60);
+  // Merge study telemetry monotonically, keeping top 60 most recently studied
+  const telEntries: Array<[string, SubjectStudyTelemetry]> = [];
+  const allTelKeys = new Set([
+    ...Object.keys(local.telemetry ?? {}),
+    ...Object.keys(remote.telemetry && typeof remote.telemetry === 'object' ? remote.telemetry : {}),
+  ]);
   for (const key of allTelKeys) {
     const l = local.telemetry?.[key];
     const r = remote.telemetry?.[key];
     if (l && !r) {
-      telemetry[key] = l;
-    } else if (!l && r) {
-      telemetry[key] = r;
-    } else if (l && r) {
-      telemetry[key] = {
-        timeSpentSec: Math.max(l.timeSpentSec || 0, r.timeSpentSec || 0),
-        notesMaxPage: Math.max(l.notesMaxPage || 0, r.notesMaxPage || 0),
-        notesTotalPages: Math.max(l.notesTotalPages || 0, r.notesTotalPages || 0),
-        notesReadEnd: Boolean(l.notesReadEnd || r.notesReadEnd),
-        papersReadEnd: Boolean(l.papersReadEnd || r.papersReadEnd),
-        videosOpened: Math.max(l.videosOpened || 0, r.videosOpened || 0),
-        lastStudiedAt: Math.max(l.lastStudiedAt || 0, r.lastStudiedAt || 0),
-      };
+      telEntries.push([key, l]);
+    } else if (!l && r && typeof r === 'object') {
+      telEntries.push([key, r]);
+    } else if (l && r && typeof r === 'object') {
+      telEntries.push([
+        key,
+        {
+          timeSpentSec: Math.max(l.timeSpentSec || 0, r.timeSpentSec || 0),
+          notesMaxPage: Math.max(l.notesMaxPage || 0, r.notesMaxPage || 0),
+          notesTotalPages: Math.max(l.notesTotalPages || 0, r.notesTotalPages || 0),
+          notesReadEnd: Boolean(l.notesReadEnd || r.notesReadEnd),
+          papersReadEnd: Boolean(l.papersReadEnd || r.papersReadEnd),
+          videosOpened: Math.max(l.videosOpened || 0, r.videosOpened || 0),
+          lastStudiedAt: Math.max(l.lastStudiedAt || 0, r.lastStudiedAt || 0),
+        },
+      ]);
     }
   }
+  const telemetry: Record<string, SubjectStudyTelemetry> = Object.fromEntries(
+    telEntries.sort(([, a], [, b]) => (b.lastStudiedAt || 0) - (a.lastStudiedAt || 0)).slice(0, 60)
+  );
 
-  // Merge flashcards (per subject + card; 'known' preserved if already mastered on either device)
+  // Merge flashcards: preserve 'known' mastery if either device already mastered the card
   const flashcards: Record<string, Record<string, FlashcardStatus>> = {};
   const allFcKeys = Array.from(
-    new Set([...Object.keys(local.flashcards ?? {}), ...Object.keys(remote.flashcards ?? {})])
+    new Set([
+      ...Object.keys(local.flashcards ?? {}),
+      ...Object.keys(
+        remote.flashcards && typeof remote.flashcards === 'object' ? remote.flashcards : {}
+      ),
+    ])
   ).slice(0, 40);
   for (const subId of allFcKeys) {
-    const mergedMap: Record<string, FlashcardStatus> = {
-      ...(remote.flashcards?.[subId] ?? {}),
-      ...(local.flashcards?.[subId] ?? {}),
-    };
+    const lMap = local.flashcards?.[subId] ?? {};
+    const rMap =
+      remote.flashcards?.[subId] && typeof remote.flashcards[subId] === 'object'
+        ? remote.flashcards[subId]
+        : {};
+    const mergedMap: Record<string, FlashcardStatus> = {};
+    const cardIds = new Set([...Object.keys(rMap), ...Object.keys(lMap)]);
+    for (const cid of cardIds) {
+      const lv = lMap[cid];
+      const rv = rMap[cid];
+      if (lv === 'known' || rv === 'known') {
+        mergedMap[cid] = 'known';
+      } else if (lv === 'revise' || rv === 'revise') {
+        mergedMap[cid] = 'revise';
+      }
+    }
     flashcards[subId] = mergedMap;
   }
 
-  // Merge completed mocks (newer completedAt wins)
-  const mocks: Record<string, MockResult> = {};
-  const allMockKeys = Array.from(
-    new Set([...Object.keys(local.mocks ?? {}), ...Object.keys(remote.mocks ?? {})])
-  ).slice(0, 40);
+  // Merge completed mocks (newer completedAt wins, top 40 most recent)
+  const mockEntries: Array<[string, MockResult]> = [];
+  const allMockKeys = new Set([
+    ...Object.keys(local.mocks ?? {}),
+    ...Object.keys(remote.mocks && typeof remote.mocks === 'object' ? remote.mocks : {}),
+  ]);
   for (const subId of allMockKeys) {
     const l = local.mocks?.[subId];
     const r = remote.mocks?.[subId];
-    if (l && !r) mocks[subId] = l;
-    else if (!l && r) mocks[subId] = r;
-    else if (l && r) {
-      mocks[subId] = (r.completedAt || 0) > (l.completedAt || 0) ? r : l;
+    if (l && !r) mockEntries.push([subId, l]);
+    else if (!l && r && typeof r === 'object') mockEntries.push([subId, r]);
+    else if (l && r && typeof r === 'object') {
+      mockEntries.push([subId, (r.completedAt || 0) > (l.completedAt || 0) ? r : l]);
     }
   }
+  const mocks: Record<string, MockResult> = Object.fromEntries(
+    mockEntries.sort(([, a], [, b]) => (b.completedAt || 0) - (a.completedAt || 0)).slice(0, 40)
+  );
 
   // Merge recent subjects (dedupe by id, keep latest visitedAt, top 4)
   const recentMap = new Map<string, RecentSubject>();
-  for (const item of [...(remote.recentSubjects ?? []), ...(local.recentSubjects ?? [])]) {
-    if (!item || !item.id) continue;
+  const remoteRecent = Array.isArray(remote.recentSubjects) ? remote.recentSubjects : [];
+  for (const item of [...remoteRecent, ...(local.recentSubjects ?? [])]) {
+    if (!item || typeof item.id !== 'string') continue;
     const prev = recentMap.get(item.id);
     if (!prev || (item.visitedAt || 0) > (prev.visitedAt || 0)) {
       recentMap.set(item.id, item);
@@ -284,7 +329,6 @@ export function applyMergedProgressLocally(merged: ProgressSyncSnapshot): void {
     window.localStorage.setItem(MOCKS_KEY, JSON.stringify(merged.mocks));
     window.localStorage.setItem(RECENT_KEY, JSON.stringify(merged.recentSubjects));
 
-    // Preserve local fontSize & nightMode while updating merged PDF pages/bookmarks
     const existingPrefs = readJson<{
       fontSize?: number;
       nightMode?: boolean;
@@ -299,31 +343,43 @@ export function applyMergedProgressLocally(merged: ProgressSyncSnapshot): void {
       })
     );
 
-    window.dispatchEvent(new CustomEvent('resence-progress-updated'));
+    // Mark event as originating from remote sync so listeners do not immediately re-push
+    window.dispatchEvent(
+      new CustomEvent('resence-progress-updated', { detail: { source: 'sync' } })
+    );
   } catch {
     // Ignore storage quota failure
   }
 }
 
-export async function syncProgressOnSignIn(uid: string): Promise<boolean> {
+/**
+ * Performs a safe read-merge-write against Firestore (`users/{uid}/sync/progress`),
+ * aborting cleanly if the user signs out mid-flight so stale progress never leaks.
+ */
+async function performReadMergeWrite(uid: string): Promise<boolean> {
   if (!uid || !isFirebaseConfigured) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
 
-  activeSyncUid = uid;
   try {
     const db = await getFirestoreDb();
-    if (!db) return false;
+    if (!db || activeSyncUid !== uid) return false;
     const { doc, getDoc, setDoc } = await import('firebase/firestore');
-    const syncRef = doc(db, 'users', uid, 'sync', 'progress');
-    const localSnap = buildLocalProgressSnapshot(uid);
+    if (activeSyncUid !== uid) return false;
 
+    const syncRef = doc(db, 'users', uid, 'sync', 'progress');
     const remoteDoc = await getDoc(syncRef);
+    if (activeSyncUid !== uid) return false;
+
+    const localSnap = buildLocalProgressSnapshot(uid);
     const merged = remoteDoc.exists()
       ? mergeProgressSnapshots(localSnap, remoteDoc.data() as Partial<ProgressSyncSnapshot>)
       : localSnap;
 
     applyMergedProgressLocally(merged);
     await setDoc(syncRef, merged);
+    if (activeSyncUid === uid) {
+      initialSyncCompletedUid = uid;
+    }
     return true;
   } catch {
     // Offline or transient Firestore error: local progress remains intact
@@ -331,10 +387,18 @@ export async function syncProgressOnSignIn(uid: string): Promise<boolean> {
   }
 }
 
+export async function syncProgressOnSignIn(uid: string): Promise<boolean> {
+  if (!uid) return false;
+  activeSyncUid = uid;
+  return performReadMergeWrite(uid);
+}
+
 export function scheduleProgressCloudPush(uid: string | null): void {
   if (!uid || !isFirebaseConfigured) return;
   if (typeof window === 'undefined') return;
-  activeSyncUid = uid;
+  if (activeSyncUid !== uid) {
+    activeSyncUid = uid;
+  }
 
   if (pushTimer !== null) {
     window.clearTimeout(pushTimer);
@@ -343,20 +407,18 @@ export function scheduleProgressCloudPush(uid: string | null): void {
     pushTimer = null;
     if (!activeSyncUid || activeSyncUid !== uid) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    try {
-      const db = await getFirestoreDb();
-      if (!db) return;
-      const { doc, setDoc } = await import('firebase/firestore');
-      const snapshot = buildLocalProgressSnapshot(uid);
-      await setDoc(doc(db, 'users', uid, 'sync', 'progress'), snapshot);
-    } catch {
-      // Non-blocking best-effort sync; retries on next change or sign-in
+    // Always perform read-merge-write (especially when initial sync hadn't completed or two devices are active)
+    if (initialSyncCompletedUid !== uid) {
+      await performReadMergeWrite(uid);
+      return;
     }
+    await performReadMergeWrite(uid);
   }, 3000);
 }
 
 export function stopProgressCloudSync(): void {
   activeSyncUid = null;
+  initialSyncCompletedUid = null;
   if (pushTimer !== null) {
     window.clearTimeout(pushTimer);
     pushTimer = null;

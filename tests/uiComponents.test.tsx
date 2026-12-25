@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { BookOpen } from 'lucide-react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider, useToast } from '../src/components/ToastProvider';
 import { EmptyState } from '../src/components/EmptyState';
 import { ProfileSetup } from '../src/components/AuthOnboarding';
@@ -25,6 +25,9 @@ function ToastHarness({ onUndo }: { onUndo: () => void }) {
 }
 
 describe('UI Components Integration', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
   it('renders Toast notifications with accessible Undo action', () => {
     const onUndo = vi.fn();
     render(

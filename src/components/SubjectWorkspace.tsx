@@ -73,10 +73,12 @@ export function SubjectWorkspace({
   const [bookmarked, setBookmarked] = useState<boolean>(() =>
     getBookmarkedSubjectIds().includes(subject.id)
   );
+  const subjectIdRef = useRef(subject.id);
   const playerBoxRef = useRef<HTMLDivElement | null>(null);
 
   // Reset player & modal when switching subjects
   useEffect(() => {
+    subjectIdRef.current = subject.id;
     setSelectedVideoIdx(null);
     setVideoFullscreen(false);
     setSyllabusModalOpen(false);
@@ -85,8 +87,9 @@ export function SubjectWorkspace({
   }, [subject.id]);
 
   const handleToggleBookmark = () => {
+    const targetId = subject.id;
     const prevIds = getBookmarkedSubjectIds();
-    const { bookmarked: nowBookmarked } = toggleBookmarkedSubject(subject.id);
+    const { bookmarked: nowBookmarked } = toggleBookmarkedSubject(targetId);
     setBookmarked(nowBookmarked);
     showToast({
       title: nowBookmarked ? 'Saved to bookmarks' : 'Removed from bookmarks',
@@ -96,7 +99,9 @@ export function SubjectWorkspace({
         label: 'Undo',
         onClick: () => {
           setBookmarkedSubjectIds(prevIds);
-          setBookmarked(prevIds.includes(subject.id));
+          if (subjectIdRef.current === targetId) {
+            setBookmarked(prevIds.includes(targetId));
+          }
         },
       },
     });

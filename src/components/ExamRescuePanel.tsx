@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Circle, Clock, Sparkles, Zap } from 'lucide-react';
 import type { SubjectItem } from '../data/syllabus';
 import type { ExamFormat } from '../lib/examFormat';
@@ -300,8 +300,10 @@ export function ExamRescuePanel({
   const { showToast } = useToast();
   const [horizon, setHorizon] = useState<HorizonKey>('3h');
   const [checkedIds, setCheckedIds] = useState<string[]>(() => loadChecked(subject.id, '3h'));
+  const scopeRef = useRef(`${subject.id}:3h`);
 
   useEffect(() => {
+    scopeRef.current = `${subject.id}:${horizon}`;
     setCheckedIds(loadChecked(subject.id, horizon));
   }, [subject.id, horizon]);
 
@@ -311,11 +313,14 @@ export function ExamRescuePanel({
   );
 
   const toggleItem = (id: string, title?: string) => {
+    const targetSubjectId = subject.id;
+    const targetHorizon = horizon;
+    const targetScope = `${targetSubjectId}:${targetHorizon}`;
     const prev = checkedIds;
     const wasChecked = prev.includes(id);
     const next = wasChecked ? prev.filter((x) => x !== id) : [...prev, id];
     setCheckedIds(next);
-    saveChecked(subject.id, horizon, next);
+    saveChecked(targetSubjectId, targetHorizon, next);
 
     if (wasChecked) {
       showToast({
@@ -325,8 +330,10 @@ export function ExamRescuePanel({
         action: {
           label: 'Undo',
           onClick: () => {
-            setCheckedIds(prev);
-            saveChecked(subject.id, horizon, prev);
+            saveChecked(targetSubjectId, targetHorizon, prev);
+            if (scopeRef.current === targetScope) {
+              setCheckedIds(prev);
+            }
           },
         },
       });

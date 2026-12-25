@@ -16,12 +16,14 @@ let testEnv: RulesTestEnvironment;
 
 beforeAll(async () => {
   const rules = fs.readFileSync(RULES_PATH, 'utf8');
+  const rawHost = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
+  const [host, portStr] = rawHost.split(':');
   testEnv = await initializeTestEnvironment({
     projectId: PROJECT_ID,
     firestore: {
       rules,
-      host: '127.0.0.1',
-      port: 8080,
+      host: host || '127.0.0.1',
+      port: Number(portStr) || 8080,
     },
   });
 });
@@ -134,6 +136,45 @@ describe('Firestore Security Rules (Firebase Emulator Suite)', () => {
 
     // Owner can cleanly delete on account deletion
     await assertSucceeds(deleteDoc(doc(aliceDb, 'users', 'alice', 'sync', 'progress')));
+  });
+
+  it('enforces immutable uid/createdAt on updates, email_index ownership, and verified admin checks', async () => {
+    const aliceDb = testEnv.authenticatedContext('alice', {
+      email: 'alice@example.com',
+      email_verified: true,
+    }).firestore();
+    const unverifiedAdminDb = testEnv.authenticatedContext('fake-admin', {
+      email: 'piyushsinghskd121@gmail.com',
+      email_verified: false,
+    }).firestore();
+
+    await assertSucceeds(setDoc(doc(aliceDb, 'users', 'alice'), validProfile('alice', 'alice@example.com')));
+    // Valid update keeps createdAt/uid intact
+    await assertSucceeds(updateDoc(doc(aliceDb, 'users', 'alice'), { semester: 4 }));
+    // Tampering with immutable createdAt or uid must fail
+    await assertFails(
+      updateDoc(doc(aliceDb, 'users', 'alice'), { createdAt: '2020-01-01T00:00:00.000Z' })
+    );
+    await assertFails(updateDoc(doc(aliceDb, 'users', 'alice'), { uid: 'bob' }));
+
+    // email_index: owner can create own entry, cannot spoof primaryUid, cannot list all
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'email_index', 'alice@example.com'), {
+        email: 'alice@example.com',
+        primaryUid: 'alice',
+        provider: 'Google',
+        createdAt: '2026-12-25T10:00:00.000Z',
+      })
+    );
+    await assertFails(getDocs(collection(aliceDb, 'email_index')));
+
+    // Unverified admin token must NOT gain admin privileges on blocked_emails
+    await assertFails(
+      setDoc(doc(unverifiedAdminDb, 'blocked_emails', 'test@example.com'), {
+        email: 'test@example.com',
+        blockedAt: '2026-12-25T10:00:00.000Z',
+      })
+    );
   });
 
   it('blocks users whose email is in /blocked_emails from writing profiles or sync progress', async () => {

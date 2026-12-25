@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mergeProgressSnapshots,
   type ProgressSyncSnapshot,
@@ -91,11 +91,34 @@ describe('Cross-device progress merge conflict handling', () => {
     // Newer mock score kept
     expect(merged.mocks['bca-1006t'].scorePct).toBe(90);
   });
+
+  it('preserves flashcard known mastery even if local device still marks revise', () => {
+    const local = base({
+      flashcards: {
+        'bca-3002t': { c1: 'revise', c2: 'revise' },
+      },
+    });
+    const remote = base({
+      flashcards: {
+        'bca-3002t': { c1: 'known', c3: 'known' },
+      },
+    });
+    const merged = mergeProgressSnapshots(local, remote);
+    expect(merged.flashcards['bca-3002t']).toEqual({
+      c1: 'known',
+      c2: 'revise',
+      c3: 'known',
+    });
+  });
 });
 
 describe('Offline PDF CacheStorage, eviction detection & quota handling', () => {
   const store = new Map<string, Response>();
   let failPutWithQuota = false;
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   beforeEach(() => {
     store.clear();
@@ -137,7 +160,10 @@ describe('Offline PDF CacheStorage, eviction detection & quota handling', () => 
       vi.fn(async () =>
         new Response(new Uint8Array(2048), {
           status: 200,
-          headers: { 'content-length': '2048' },
+          headers: {
+            'content-length': '2048',
+            'content-type': 'application/pdf',
+          },
         })
       )
     );

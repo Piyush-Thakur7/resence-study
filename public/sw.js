@@ -1,5 +1,6 @@
 const CACHE_NAME = 'resence-study-v12';
 const PDF_CACHE = 'resence-pdfs-v2';
+const MAX_PASSIVE_PDFS = 25;
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -54,6 +55,18 @@ const OFFLINE_HTML = `<!doctype html>
   </body>
 </html>`;
 
+async function trimPdfCache(cache) {
+  try {
+    const keys = await cache.keys();
+    if (keys.length > MAX_PASSIVE_PDFS) {
+      const excess = keys.slice(0, keys.length - MAX_PASSIVE_PDFS);
+      await Promise.all(excess.map((k) => cache.delete(k)));
+    }
+  } catch {
+    // Ignore cache trim errors
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -65,7 +78,6 @@ self.addEventListener('install', (event) => {
           )
         )
       )
-      .then(() => self.skipWaiting())
   );
 });
 
@@ -98,17 +110,58 @@ self.addEventListener('fetch', (event) => {
   // Never intercept cross-origin or auth/API requests
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML navigation: always update cached SPA shell '/' so reopening offline works
+  const isPdfPath =
+    url.pathname.startsWith('/resources/') || url.pathname.startsWith('/syllabus/');
+
+  // Cache-first for full PDFs (/resources/ & /syllabus/) — avoids re-downloading multi-MB PDFs on mobile data
+  if (!request.headers.has('range') && isPdfPath) {
+    event.respondWith(
+      caches.open(PDF_CACHE).then(async (cache) => {
+        const cacheKey = new Request(url.pathname, { method: 'GET' });
+        const cached = (await cache.match(request)) || (await cache.match(cacheKey));
+        if (cached) {
+          return cached;
+        }
+        try {
+          const res = await fetch(request);
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (res && res.status === 200 && ct.includes('pdf')) {
+            event.waitUntil(
+              cache
+                .put(cacheKey, res.clone())
+                .then(() => trimPdfCache(cache))
+                .catch(() => {})
+            );
+          }
+          return res;
+        } catch {
+          return new Response(
+            'This PDF is not saved offline yet. Connect to the internet once to save it.',
+            {
+              status: 503,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            }
+          );
+        }
+      })
+    );
+    return;
+  }
+
+  // Network-first for HTML SPA navigations: cache ONLY verified HTML responses under '/'
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res && res.ok) {
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (res && res.ok && ct.includes('text/html')) {
             const copy = res.clone();
-            caches
-              .open(CACHE_NAME)
-              .then((cache) => cache.put('/', copy))
-              .catch(() => {});
+            event.waitUntil(
+              caches
+                .open(CACHE_NAME)
+                .then((cache) => cache.put('/', copy))
+                .catch(() => {})
+            );
           }
           return res;
         })
@@ -130,44 +183,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first with background revalidation for full PDFs (/resources/ & /syllabus/)
-  // Ensures offline reopening serves saved PDFs reliably with zero network dependency
-  if (
-    !request.headers.has('range') &&
-    (url.pathname.startsWith('/resources/') || url.pathname.startsWith('/syllabus/'))
-  ) {
-    event.respondWith(
-      caches.open(PDF_CACHE).then(async (cache) => {
-        const cacheKey = new Request(url.pathname, { method: 'GET' });
-        const cached = (await cache.match(request)) || (await cache.match(cacheKey));
-        if (cached) {
-          // Non-blocking background refresh when online
-          fetch(request)
-            .then((res) => {
-              if (res && res.status === 200) {
-                return cache.put(cacheKey, res.clone()).catch(() => {});
-              }
-            })
-            .catch(() => {});
-          return cached;
-        }
-        try {
-          const res = await fetch(request);
-          if (res && res.status === 200) {
-            cache.put(cacheKey, res.clone()).catch(() => {});
-          }
-          return res;
-        } catch {
-          return new Response('This PDF is not saved offline yet. Connect to the internet once to save it.', {
-            status: 503,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-          });
-        }
-      })
-    );
-    return;
-  }
-
   // Cache-first for hashed Vite assets & icons (guarantees JS chunks + pdf.worker work offline)
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
     event.respondWith(
@@ -176,7 +191,7 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
         const res = await fetch(request);
         if (res && res.ok) {
-          cache.put(request, res.clone()).catch(() => {});
+          event.waitUntil(cache.put(request, res.clone()).catch(() => {}));
         }
         return res;
       })
@@ -184,7 +199,5 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then((cached) => cached || fetch(request))
-  );
+  event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
 });

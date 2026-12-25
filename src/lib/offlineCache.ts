@@ -2,7 +2,8 @@
  * Offline PDF Cache & Storage Quota Manager
  * - Stores student-saved PDFs in CacheStorage (`resence-pdfs-v2`) matching `public/sw.js`.
  * - Tracks LRU metadata in localStorage (`resence_offline_pdfs_v1`).
- * - Handles storage quota limits, QuotaExceededError, and browser cache eviction gracefully.
+ * - Handles Content-Type verification, storage quota limits, QuotaExceededError,
+ *   and browser cache eviction gracefully.
  */
 
 export const PDF_CACHE_NAME = 'resence-pdfs-v2';
@@ -32,7 +33,10 @@ export type SaveOfflineResult =
 
 function normalizePdfPath(url: string): string {
   try {
-    const parsed = new URL(url, typeof window !== 'undefined' ? window.location.origin : 'https://study.resence.in');
+    const parsed = new URL(
+      url,
+      typeof window !== 'undefined' ? window.location.origin : 'https://study.resence.in'
+    );
     return parsed.pathname;
   } catch {
     return url;
@@ -55,11 +59,13 @@ function readMeta(): OfflinePdfMeta[] {
   }
 }
 
-function writeMeta(list: OfflinePdfMeta[]): void {
+function writeMeta(list: OfflinePdfMeta[], emit = true): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(META_KEY, JSON.stringify(list));
-    window.dispatchEvent(new CustomEvent('resence-offline-updated'));
+    if (emit) {
+      window.dispatchEvent(new CustomEvent('resence-offline-updated'));
+    }
   } catch {
     // Ignore localStorage quota failure
   }
@@ -106,7 +112,8 @@ export async function listOfflinePdfs(): Promise<{
     }
 
     if (evictedCount > 0) {
-      writeMeta(verified);
+      // Do not re-emit refresh event during read reconciliation so callers preserve evictedCount
+      writeMeta(verified, false);
     }
 
     return {
@@ -130,7 +137,18 @@ export async function isPdfCachedOffline(url: string): Promise<boolean> {
   }
 }
 
-export function touchOfflinePdfAccess(url: string, title?: string, sizeBytes?: number): void {
+/**
+ * Updates LRU access timestamp for PDFs that are verified present in CacheStorage,
+ * avoiding false eviction notices when no Service Worker cached the response.
+ */
+export async function touchOfflinePdfAccess(
+  url: string,
+  title?: string,
+  sizeBytes?: number
+): Promise<void> {
+  const cached = await isPdfCachedOffline(url);
+  if (!cached) return;
+
   const key = normalizePdfPath(url);
   const existing = readMeta();
   const idx = existing.findIndex((item) => normalizePdfPath(item.url) === key);
@@ -143,14 +161,23 @@ export function touchOfflinePdfAccess(url: string, title?: string, sizeBytes?: n
       sizeBytes: sizeBytes && sizeBytes > 0 ? sizeBytes : existing[idx].sizeBytes,
       lastAccessedAt: now,
     };
-    writeMeta(existing);
+    writeMeta(existing, false);
   } else if (title && sizeBytes && sizeBytes > 0) {
-    // Also record passively SW-cached PDFs when opened
     const next: OfflinePdfMeta[] = [
       { url: key, title, sizeBytes, savedAt: now, lastAccessedAt: now },
       ...existing,
-    ].slice(0, MAX_CACHED_PDFS);
-    writeMeta(next);
+    ];
+    // If trimming metadata, also delete excess backing blobs from CacheStorage
+    if (next.length > MAX_CACHED_PDFS && isCacheStorageAvailable()) {
+      const overflow = next.slice(MAX_CACHED_PDFS);
+      try {
+        const cache = await window.caches.open(PDF_CACHE_NAME);
+        await Promise.all(overflow.map((o) => cache.delete(normalizePdfPath(o.url))));
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+    writeMeta(next.slice(0, MAX_CACHED_PDFS), false);
   }
 }
 
@@ -160,14 +187,13 @@ async function evictOldestEntries(
   bytesNeeded: number,
   excludeKey: string
 ): Promise<{ remaining: OfflinePdfMeta[]; evictedTitles: string[] }> {
-  const candidates = currentList
-    .filter((item) => normalizePdfPath(item.url) !== excludeKey)
-    .sort((a, b) => a.lastAccessedAt - b.lastAccessedAt);
+  const withoutTarget = currentList.filter((item) => normalizePdfPath(item.url) !== excludeKey);
+  const candidates = [...withoutTarget].sort((a, b) => a.lastAccessedAt - b.lastAccessedAt);
 
   const evictedKeys = new Set<string>();
   const evictedTitles: string[] = [];
-  let totalBytes = currentList.reduce((acc, item) => acc + (item.sizeBytes || 0), 0);
-  let count = currentList.length;
+  let totalBytes = withoutTarget.reduce((acc, item) => acc + (item.sizeBytes || 0), 0);
+  let count = withoutTarget.length;
 
   for (const cand of candidates) {
     const overCount = count >= MAX_CACHED_PDFS;
@@ -188,7 +214,7 @@ async function evictOldestEntries(
   }
 
   return {
-    remaining: currentList.filter((item) => !evictedKeys.has(normalizePdfPath(item.url))),
+    remaining: withoutTarget.filter((item) => !evictedKeys.has(normalizePdfPath(item.url))),
     evictedTitles,
   };
 }
@@ -217,6 +243,10 @@ export async function savePdfOffline(url: string, title: string): Promise<SaveOf
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    if (contentType && !contentType.includes('pdf') && !contentType.includes('octet-stream')) {
+      throw new Error(`Unexpected response type: ${contentType}`);
+    }
     const headerLen = Number(response.headers.get('content-length') || '0');
     if (headerLen > 0) {
       sizeBytes = headerLen;
@@ -232,10 +262,12 @@ export async function savePdfOffline(url: string, title: string): Promise<SaveOf
     };
   }
 
+  let latestRemaining: OfflinePdfMeta[] | null = null;
   try {
     const cache = await window.caches.open(PDF_CACHE_NAME);
     const existing = readMeta();
     const { remaining, evictedTitles } = await evictOldestEntries(cache, existing, sizeBytes, key);
+    latestRemaining = remaining;
 
     try {
       await cache.put(key, response.clone());
@@ -251,6 +283,7 @@ export async function savePdfOffline(url: string, title: string): Promise<SaveOf
         evictedTitles.push(old.title);
       }
       const afterFreed = remaining.filter((item) => !freed.includes(normalizePdfPath(item.url)));
+      latestRemaining = afterFreed;
       try {
         await cache.put(key, response.clone());
       } catch {
@@ -258,7 +291,8 @@ export async function savePdfOffline(url: string, title: string): Promise<SaveOf
         return {
           ok: false,
           reason: 'quota',
-          message: 'Device storage is full. Remove older saved PDFs from Offline Library to free space.',
+          message:
+            'Device storage is full. Remove older saved PDFs from Offline Library to free space.',
         };
       }
       const now = Date.now();
@@ -272,6 +306,9 @@ export async function savePdfOffline(url: string, title: string): Promise<SaveOf
     writeMeta([meta, ...remaining.filter((i) => normalizePdfPath(i.url) !== key)]);
     return { ok: true, meta, evictedTitles };
   } catch (err) {
+    if (latestRemaining) {
+      writeMeta(latestRemaining);
+    }
     if (isQuotaError(err)) {
       return {
         ok: false,
@@ -317,13 +354,16 @@ export async function clearAllOfflinePdfs(): Promise<void> {
   writeMeta([]);
 }
 
-export async function getStorageSummary(): Promise<StorageSummary> {
-  const { items } = await listOfflinePdfs();
+export async function computeStorageSummary(items: OfflinePdfMeta[]): Promise<StorageSummary> {
   const savedBytes = items.reduce((sum, item) => sum + (item.sizeBytes || 0), 0);
   let quotaBytes: number | null = null;
   let usageBytes: number | null = null;
 
-  if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.estimate === 'function') {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.storage &&
+    typeof navigator.storage.estimate === 'function'
+  ) {
     try {
       const est = await navigator.storage.estimate();
       quotaBytes = typeof est.quota === 'number' ? est.quota : null;
@@ -340,4 +380,9 @@ export async function getStorageSummary(): Promise<StorageSummary> {
     usageBytes,
     supported: isCacheStorageAvailable(),
   };
+}
+
+export async function getStorageSummary(): Promise<StorageSummary> {
+  const { items } = await listOfflinePdfs();
+  return computeStorageSummary(items);
 }

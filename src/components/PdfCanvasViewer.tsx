@@ -219,12 +219,32 @@ export function PdfCanvasViewer({
 
   const activeDoc = docs[selectedIdx] ?? docs[0];
   const docKey = activeDoc?.url || '';
+  const activeDocTitle = activeDoc?.title || '';
+  const docsKey = docs.map((d) => d.url).join('|');
   const docBookmarks = prefs.docs[docKey]?.bookmarks ?? [];
   const isBookmarked = docBookmarks.includes(pageNum);
+  const docKeyRef = useRef(docKey);
+  const restoringDocRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    docKeyRef.current = docKey;
+  }, [docKey]);
 
   useEffect(() => {
     setSelectedIdx(0);
-  }, [docs]);
+  }, [docsKey]);
+
+  // Reload reader prefs when remote cross-device sync updates localStorage
+  useEffect(() => {
+    const onProgressUpdate = (ev: Event) => {
+      const source = (ev as CustomEvent<{ source?: string }>).detail?.source;
+      if (source === 'sync') {
+        setPrefs(loadReaderPrefs());
+      }
+    };
+    window.addEventListener('resence-progress-updated', onProgressUpdate);
+    return () => window.removeEventListener('resence-progress-updated', onProgressUpdate);
+  }, []);
 
   useEffect(() => {
     setPageInput(String(pageNum));
@@ -246,8 +266,10 @@ export function PdfCanvasViewer({
   }, [docKey]);
 
   const updatePrefs = (updater: (prev: ReaderPrefs) => ReaderPrefs) => {
-    setPrefs((prev) => {
-      const next = updater(prev);
+    // Always merge against latest localStorage state so cross-device synced docs are never clobbered
+    setPrefs(() => {
+      const fresh = loadReaderPrefs();
+      const next = updater(fresh);
       saveReaderPrefs(next);
       return next;
     });
@@ -285,9 +307,9 @@ export function PdfCanvasViewer({
     return () => window.removeEventListener('keydown', onKey);
   }, [isFullscreen]);
 
-  // Load PDF cleanly with streaming progress + timeout + single retry (prevents slow mobile flakes)
+  // Load PDF cleanly with streaming progress + timeout + single retry (keyed by URL, not inline array ref)
   useEffect(() => {
-    if (!activeDoc) return;
+    if (!docKey) return;
     let cancelled = false;
     const abortCtrl = new AbortController();
     let loadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null;
@@ -360,11 +382,11 @@ export function PdfCanvasViewer({
       throw new Error('Could not load document');
     };
 
-    fetchBytesWithRetry(activeDoc.url)
+    fetchBytesWithRetry(docKey)
       .then((bytes) => {
         if (cancelled) return;
-        touchOfflinePdfAccess(activeDoc.url, activeDoc.title, bytes.byteLength);
-        void isPdfCachedOffline(activeDoc.url).then((cached) => {
+        void touchOfflinePdfAccess(docKey, activeDocTitle, bytes.byteLength);
+        void isPdfCachedOffline(docKey).then((cached) => {
           if (!cancelled) setSavedOffline(cached);
         });
         loadingTask = pdfjsLib.getDocument({ data: bytes });
@@ -375,23 +397,24 @@ export function PdfCanvasViewer({
         pdfDocRef.current = pdf;
         setNumPages(pdf.numPages);
 
-        // Restore last saved page for this PDF if > 1
-        const saved = loadReaderPrefs().docs[activeDoc.url];
+        // Restore last saved page for this PDF if > 1 without bumping updatedAt
+        const saved = loadReaderPrefs().docs[docKey];
         const savedPage =
           saved?.lastPage && saved.lastPage > 1 && saved.lastPage <= pdf.numPages
             ? saved.lastPage
             : 1;
+        restoringDocRef.current = `${docKey}:${savedPage}`;
         setPageNum(savedPage);
         if (savedPage > 1) {
           setResumedBanner(savedPage);
         }
         setLoading(false);
 
-        if (trackedUrlRef.current !== activeDoc.url) {
-          trackedUrlRef.current = activeDoc.url;
+        if (trackedUrlRef.current !== docKey) {
+          trackedUrlRef.current = docKey;
           trackEvent('pdf_open', {
-            label: activeDoc.title || activeDoc.url,
-            path: activeDoc.url,
+            label: activeDocTitle || docKey,
+            path: docKey,
             countAsClick: false,
           });
         }
@@ -407,11 +430,19 @@ export function PdfCanvasViewer({
       abortCtrl.abort();
       if (loadingTask) void loadingTask.destroy();
     };
-  }, [activeDoc, retryTick]);
+  }, [docKey, activeDocTitle, retryTick]);
 
-  // Persist current page for "Continue from last page" & cross-device sync
+  // Persist current page only when user actually changes page (not on initial restore)
   useEffect(() => {
     if (!docKey || numPages <= 0 || pageNum < 1 || pageNum > numPages) return;
+    const restoreTag = `${docKey}:${pageNum}`;
+    if (restoringDocRef.current === restoreTag) {
+      restoringDocRef.current = null;
+      return;
+    }
+    const existingPage = loadReaderPrefs().docs[docKey]?.lastPage;
+    if (existingPage === pageNum) return;
+
     updatePrefs((prev) => ({
       ...prev,
       docs: {
@@ -537,15 +568,19 @@ export function PdfCanvasViewer({
       await removePdfOffline(activeDoc.url);
       setSavedOffline(false);
       setSavingOffline(false);
+      const targetUrl = activeDoc.url;
+      const targetTitle = activeDoc.title;
       showToast({
         title: 'Removed from offline storage',
-        description: activeDoc.title,
+        description: targetTitle,
         tone: 'info',
         action: {
           label: 'Undo',
           onClick: () => {
-            void savePdfOffline(activeDoc.url, activeDoc.title).then((res) => {
-              if (res.ok) setSavedOffline(true);
+            void savePdfOffline(targetUrl, targetTitle).then((res) => {
+              if (res.ok && docKeyRef.current === targetUrl) {
+                setSavedOffline(true);
+              }
             });
           },
         },

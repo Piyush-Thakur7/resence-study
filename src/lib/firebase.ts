@@ -131,6 +131,13 @@ export async function checkAccountAccessStatus(
 }
 
 export async function deleteCurrentUserAccount(): Promise<void> {
+  // Cancel any pending cloud progress sync timer before deleting remote/local records
+  const [{ stopProgressCloudSync }, { clearAllOfflinePdfs }] = await Promise.all([
+    import('./progressSync'),
+    import('./offlineCache'),
+  ]);
+  stopProgressCloudSync();
+
   const currentUser = auth?.currentUser ?? null;
   const firestore = await getFirestoreDb();
   if (currentUser && firestore) {
@@ -159,6 +166,8 @@ export async function deleteCurrentUserAccount(): Promise<void> {
     }
   }
 
+  await clearAllOfflinePdfs();
+
   if (typeof window !== 'undefined') {
     for (const k of [
       'resence_has_session',
@@ -172,6 +181,8 @@ export async function deleteCurrentUserAccount(): Promise<void> {
       'resence_subject_telemetry_v2',
       'resence_flashcards_v1',
       'resence_mocks_v1',
+      'resence_offline_pdfs_v1',
+      'resence_error_log_v1',
     ]) {
       try {
         window.localStorage.removeItem(k);

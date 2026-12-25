@@ -32,7 +32,7 @@ import {
 } from './lib/subjectSearch';
 import { useDebouncedValue } from './lib/useDebouncedValue';
 import { EmptyState } from './components/EmptyState';
-import { HubSkeleton, WorkspaceSkeleton } from './components/Skeletons';
+import { HubSkeleton, SubjectGridSkeleton, WorkspaceSkeleton } from './components/Skeletons';
 import { useToast } from './components/ToastProvider';
 import {
   scheduleProgressCloudPush,
@@ -231,11 +231,12 @@ export function App() {
   const [progressTick, setProgressTick] = useState(0);
 
   // Sync live study telemetry updates from Workspace / Flashcards / Mocks / PdfCanvasViewer
-  // and debounce cloud progress push for signed-in users
+  // and debounce cloud progress push for signed-in users (skipping events from remote sync)
   useEffect(() => {
-    const onTelemetry = () => {
+    const onTelemetry = (ev: Event) => {
       setProgressTick((t) => t + 1);
-      if (user?.uid) {
+      const source = (ev as CustomEvent<{ source?: string }>).detail?.source;
+      if (user?.uid && source !== 'sync') {
         scheduleProgressCloudPush(user.uid);
       }
     };
@@ -1151,7 +1152,9 @@ export function App() {
               <section className="app-fade">
                 <div className="subjects-hero-bar">
                   <h2 className="subjects-heading">
-                    {degree.toUpperCase()} Results ({searchResults.length})
+                    {query.trim() !== deferredQuery.trim()
+                      ? `Searching ${degree.toUpperCase()}…`
+                      : `${degree.toUpperCase()} Results (${searchResults.length})`}
                   </h2>
                   <button
                     type="button"
@@ -1164,7 +1167,9 @@ export function App() {
                     Clear
                   </button>
                 </div>
-                {searchResults.length === 0 ? (
+                {query.trim() !== deferredQuery.trim() ? (
+                  <SubjectGridSkeleton count={3} />
+                ) : searchResults.length === 0 ? (
                   <div style={{ display: 'grid', gap: '16px' }}>
                     <EmptyState
                       icon={Search}
