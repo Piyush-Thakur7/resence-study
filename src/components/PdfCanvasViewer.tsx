@@ -3,9 +3,11 @@ import * as pdfjsLib from 'pdfjs-dist';
 import {
   Bookmark,
   BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
+  HardDriveDownload,
   Lock,
   Maximize2,
   Minimize2,
@@ -16,6 +18,16 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { trackEvent } from '../lib/analytics';
+import {
+  formatBytes,
+  isCacheStorageAvailable,
+  isPdfCachedOffline,
+  removePdfOffline,
+  savePdfOffline,
+  touchOfflinePdfAccess,
+} from '../lib/offlineCache';
+import { validatePageJump } from '../lib/validation';
+import { useToast } from './ToastProvider';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -38,6 +50,7 @@ interface PdfCanvasViewerProps {
 interface StoredDocState {
   lastPage?: number;
   bookmarks?: number[];
+  updatedAt?: number;
 }
 
 interface ReaderPrefs {
@@ -75,6 +88,7 @@ function saveReaderPrefs(prefs: ReaderPrefs): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(READER_PREFS_KEY, JSON.stringify(prefs));
+    window.dispatchEvent(new CustomEvent('resence-progress-updated'));
   } catch {
     // Ignore storage quota issues
   }
@@ -171,16 +185,21 @@ export function PdfCanvasViewer({
   downloadFileName,
   onPageProgress,
 }: PdfCanvasViewerProps) {
+  const { showToast } = useToast();
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [numPages, setNumPages] = useState(0);
   const [pageNum, setPageNum] = useState(1);
   const [pageInput, setPageInput] = useState('1');
+  const [pageError, setPageError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadProgress, setLoadProgress] = useState<{ loaded: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+  const [savedOffline, setSavedOffline] = useState(false);
+  const [savingOffline, setSavingOffline] = useState(false);
 
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadReaderPrefs());
   const [readingMode, setReadingMode] = useState(false);
@@ -209,7 +228,22 @@ export function PdfCanvasViewer({
 
   useEffect(() => {
     setPageInput(String(pageNum));
+    setPageError(null);
   }, [pageNum]);
+
+  useEffect(() => {
+    let active = true;
+    if (!docKey) {
+      setSavedOffline(false);
+      return;
+    }
+    void isPdfCachedOffline(docKey).then((cached) => {
+      if (active) setSavedOffline(cached);
+    });
+    return () => {
+      active = false;
+    };
+  }, [docKey]);
 
   const updatePrefs = (updater: (prev: ReaderPrefs) => ReaderPrefs) => {
     setPrefs((prev) => {
@@ -251,33 +285,76 @@ export function PdfCanvasViewer({
     return () => window.removeEventListener('keydown', onKey);
   }, [isFullscreen]);
 
-  // Load PDF cleanly with single-request retry (prevents mobile byte-range "Failed to fetch" flakes)
+  // Load PDF cleanly with streaming progress + timeout + single retry (prevents slow mobile flakes)
   useEffect(() => {
     if (!activeDoc) return;
     let cancelled = false;
     const abortCtrl = new AbortController();
     let loadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null;
     setLoading(true);
+    setLoadProgress(null);
     setError(null);
     setNumPages(0);
     setResumedBanner(null);
 
     const fetchBytesWithRetry = async (url: string): Promise<Uint8Array> => {
       for (let attempt = 0; attempt < 2; attempt++) {
+        const attemptCtrl = new AbortController();
+        const onParentAbort = () => attemptCtrl.abort();
+        abortCtrl.signal.addEventListener('abort', onParentAbort, { once: true });
+        const timeoutId = window.setTimeout(() => attemptCtrl.abort(), 25_000);
         try {
           const resp = await fetch(url, {
-            signal: abortCtrl.signal,
+            signal: attemptCtrl.signal,
             credentials: 'same-origin',
             cache: attempt === 1 ? 'reload' : 'default',
           });
           if (!resp.ok) {
-            throw new Error(`HTTP ${resp.status} while loading PDF`);
+            throw new Error(
+              resp.status === 503
+                ? 'Offline: this PDF has not been saved for offline reading yet.'
+                : `HTTP ${resp.status} while loading PDF`
+            );
           }
+
+          const total = Number(resp.headers.get('content-length') || '0');
+          if (resp.body && typeof resp.body.getReader === 'function') {
+            const reader = resp.body.getReader();
+            const chunks: Uint8Array[] = [];
+            let loaded = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) {
+                chunks.push(value);
+                loaded += value.byteLength;
+                if (!cancelled) {
+                  setLoadProgress({ loaded, total });
+                }
+              }
+            }
+            const merged = new Uint8Array(loaded);
+            let offset = 0;
+            for (const c of chunks) {
+              merged.set(c, offset);
+              offset += c.byteLength;
+            }
+            return merged;
+          }
+
           const buf = await resp.arrayBuffer();
           return new Uint8Array(buf);
         } catch (err) {
-          if (abortCtrl.signal.aborted || attempt === 1) throw err;
+          if (abortCtrl.signal.aborted || attempt === 1) {
+            if (attemptCtrl.signal.aborted && !abortCtrl.signal.aborted) {
+              throw new Error('PDF download timed out on a slow connection. Tap Retry to continue.');
+            }
+            throw err;
+          }
           await new Promise((r) => setTimeout(r, 450));
+        } finally {
+          window.clearTimeout(timeoutId);
+          abortCtrl.signal.removeEventListener('abort', onParentAbort);
         }
       }
       throw new Error('Could not load document');
@@ -286,6 +363,10 @@ export function PdfCanvasViewer({
     fetchBytesWithRetry(activeDoc.url)
       .then((bytes) => {
         if (cancelled) return;
+        touchOfflinePdfAccess(activeDoc.url, activeDoc.title, bytes.byteLength);
+        void isPdfCachedOffline(activeDoc.url).then((cached) => {
+          if (!cancelled) setSavedOffline(cached);
+        });
         loadingTask = pdfjsLib.getDocument({ data: bytes });
         return loadingTask.promise;
       })
@@ -328,7 +409,7 @@ export function PdfCanvasViewer({
     };
   }, [activeDoc, retryTick]);
 
-  // Persist current page for "Continue from last page"
+  // Persist current page for "Continue from last page" & cross-device sync
   useEffect(() => {
     if (!docKey || numPages <= 0 || pageNum < 1 || pageNum > numPages) return;
     updatePrefs((prev) => ({
@@ -338,6 +419,7 @@ export function PdfCanvasViewer({
         [docKey]: {
           ...prev.docs[docKey],
           lastPage: pageNum,
+          updatedAt: Date.now(),
         },
       },
     }));
@@ -437,12 +519,59 @@ export function PdfCanvasViewer({
   }, [readingMode, numPages, pageNum, activeDoc]);
 
   const jumpToPage = (raw: string) => {
-    const n = parseInt(raw, 10);
-    if (!Number.isNaN(n) && numPages > 0) {
-      setPageNum(Math.min(numPages, Math.max(1, n)));
-      setResumedBanner(null);
+    if (numPages <= 0) return;
+    const check = validatePageJump(raw, numPages);
+    if (!check.valid || !check.page) {
+      setPageError(check.error);
+      return;
+    }
+    setPageError(null);
+    setPageNum(check.page);
+    setResumedBanner(null);
+  };
+
+  const handleToggleOfflineSave = async () => {
+    if (!activeDoc || savingOffline) return;
+    if (savedOffline) {
+      setSavingOffline(true);
+      await removePdfOffline(activeDoc.url);
+      setSavedOffline(false);
+      setSavingOffline(false);
+      showToast({
+        title: 'Removed from offline storage',
+        description: activeDoc.title,
+        tone: 'info',
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            void savePdfOffline(activeDoc.url, activeDoc.title).then((res) => {
+              if (res.ok) setSavedOffline(true);
+            });
+          },
+        },
+      });
+      return;
+    }
+
+    setSavingOffline(true);
+    const result = await savePdfOffline(activeDoc.url, activeDoc.title);
+    setSavingOffline(false);
+    if (result.ok) {
+      setSavedOffline(true);
+      showToast({
+        title: 'Saved for offline reading',
+        description:
+          result.evictedTitles.length > 0
+            ? `${activeDoc.title} (${formatBytes(result.meta.sizeBytes)}). Cleared ${result.evictedTitles.length} oldest cached PDF to stay within storage limits.`
+            : `${activeDoc.title} (${formatBytes(result.meta.sizeBytes)})`,
+        tone: 'success',
+      });
     } else {
-      setPageInput(String(pageNum));
+      showToast({
+        title: result.reason === 'quota' ? 'Storage limit reached' : 'Offline save failed',
+        description: result.message,
+        tone: 'error',
+      });
     }
   };
 
@@ -457,7 +586,7 @@ export function PdfCanvasViewer({
         ...prev,
         docs: {
           ...prev.docs,
-          [docKey]: { ...prev.docs[docKey], bookmarks: nextList },
+          [docKey]: { ...prev.docs[docKey], bookmarks: nextList, updatedAt: Date.now() },
         },
       };
     });
@@ -495,23 +624,40 @@ export function PdfCanvasViewer({
           <div className="viewer-controls">
             <form
               className="page-jump-form"
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
                 jumpToPage(pageInput);
               }}
             >
               <input
-                type="number"
-                min={1}
-                max={Math.max(1, numPages)}
-                className="page-jump-input"
+                type="text"
+                inputMode="numeric"
+                className={`page-jump-input ${pageError ? 'is-invalid' : ''}`}
                 aria-label="Jump to page number"
+                aria-invalid={Boolean(pageError)}
+                aria-describedby={pageError ? 'pdf-page-jump-error' : undefined}
                 value={pageInput}
-                onChange={(e) => setPageInput(e.target.value)}
-                onBlur={() => jumpToPage(pageInput)}
+                onChange={(e) => {
+                  setPageInput(e.target.value);
+                  if (pageError) setPageError(null);
+                }}
+                onBlur={() => {
+                  if (pageInput.trim() === '') {
+                    setPageInput(String(pageNum));
+                    setPageError(null);
+                  } else {
+                    jumpToPage(pageInput);
+                  }
+                }}
               />
               <span className="page-jump-total">/ {numPages || '—'}</span>
             </form>
+            {pageError && (
+              <span id="pdf-page-jump-error" className="rs-inline-jump-error" role="alert">
+                {pageError}
+              </span>
+            )}
 
             <button
               type="button"
@@ -533,6 +679,23 @@ export function PdfCanvasViewer({
             >
               <BookOpen size={14} /> {readingMode ? 'PDF View' : 'Reading Mode'}
             </button>
+
+            {isCacheStorageAvailable() && (
+              <button
+                type="button"
+                className={`pill-btn ${savedOffline ? 'active' : ''}`}
+                disabled={savingOffline}
+                onClick={() => void handleToggleOfflineSave()}
+                title={
+                  savedOffline
+                    ? 'Saved for offline reading (click to remove)'
+                    : 'Save this PDF for offline reading in airplane mode'
+                }
+              >
+                {savedOffline ? <Check size={14} /> : <HardDriveDownload size={14} />}
+                {savingOffline ? 'Saving…' : savedOffline ? 'Saved Offline' : 'Save Offline'}
+              </button>
+            )}
 
             {allowDownload ? (
               <a
@@ -665,7 +828,25 @@ export function PdfCanvasViewer({
         <div className="viewer-stage">
           <div className={`viewer-canvas-area ${readingMode ? 'is-reading-mode' : ''}`} ref={areaRef}>
           {loading && (
-            <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>Loading document…</p>
+            <div className="rs-pdf-loading" role="status" aria-live="polite">
+              <div className="rs-pdf-loading-label">
+                {loadProgress && loadProgress.total > 0
+                  ? `Loading PDF… ${Math.min(100, Math.round((loadProgress.loaded / loadProgress.total) * 100))}% (${formatBytes(loadProgress.loaded)} / ${formatBytes(loadProgress.total)})`
+                  : loadProgress && loadProgress.loaded > 0
+                  ? `Loading PDF… ${formatBytes(loadProgress.loaded)}`
+                  : 'Loading document…'}
+              </div>
+              <div className="rs-pdf-progress-track">
+                <div
+                  className={`rs-pdf-progress-fill ${!loadProgress || loadProgress.total <= 0 ? 'indeterminate' : ''}`}
+                  style={
+                    loadProgress && loadProgress.total > 0
+                      ? { width: `${Math.min(100, Math.round((loadProgress.loaded / loadProgress.total) * 100))}%` }
+                      : undefined
+                  }
+                />
+              </div>
+            </div>
           )}
           {error && (
             <div style={{ display: 'grid', gap: '10px', justifyItems: 'center', padding: '16px 8px' }}>

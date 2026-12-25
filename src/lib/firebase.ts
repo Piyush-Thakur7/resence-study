@@ -137,6 +137,11 @@ export async function deleteCurrentUserAccount(): Promise<void> {
     const { deleteDoc, doc, getDoc } = await import('firebase/firestore');
     const emailLower = (currentUser.email || '').trim().toLowerCase();
     try {
+      await deleteDoc(doc(firestore, 'users', currentUser.uid, 'sync', 'progress'));
+    } catch {
+      // Ignore if sync doc absent
+    }
+    try {
       await deleteDoc(doc(firestore, 'users', currentUser.uid));
     } catch {
       // Ignore if doc already absent
@@ -162,6 +167,11 @@ export async function deleteCurrentUserAccount(): Promise<void> {
       'resence_pdf_reader_v1',
       'resence_exam_rescue_done_v1',
       'resence_recent_searches_v1',
+      'resence_bookmarked_subjects_v1',
+      'resence_bookmarks_updated_at_v1',
+      'resence_subject_telemetry_v2',
+      'resence_flashcards_v1',
+      'resence_mocks_v1',
     ]) {
       try {
         window.localStorage.removeItem(k);

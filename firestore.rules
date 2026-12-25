@@ -78,6 +78,20 @@ rules_version = '2';
 //   - provider: string (optional, length 0..40)
 //   - createdAt: timestamp | string (required, ISO 8601 if string)
 //
+// Subcollection: users/{userId}/sync
+// Document ID: {docId} (strictly restricted to 'progress')
+// Fields:
+//   - uid: string (required, immutable, must equal {userId} and request.auth.uid)
+//   - version: int (required, must equal 1)
+//   - updatedAt: timestamp | string (required, ISO 8601 if string)
+//   - bookmarksUpdatedAt: int (optional, integer >= 0, epoch ms)
+//   - bookmarkedSubjectIds: list (optional, max 60 entries)
+//   - pdfDocs: map (optional, max 60 entries)
+//   - telemetry: map (optional, max 60 entries)
+//   - flashcards: map (optional, max 40 entries)
+//   - mocks: map (optional, max 40 entries)
+//   - recentSubjects: list (optional, max 8 entries)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -367,6 +381,34 @@ service cloud.firestore {
         isValidTimestampOrDateString(data.createdAt);
     }
 
+    function isValidProgressSync(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid',
+          'version',
+          'updatedAt',
+          'bookmarksUpdatedAt',
+          'bookmarkedSubjectIds',
+          'pdfDocs',
+          'telemetry',
+          'flashcards',
+          'mocks',
+          'recentSubjects'
+        ]) &&
+        hasRequiredFields(['uid', 'version', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.version is int &&
+        data.version == 1 &&
+        isValidTimestampOrDateString(data.updatedAt) &&
+        (!('bookmarksUpdatedAt' in data) || (data.bookmarksUpdatedAt is int && data.bookmarksUpdatedAt >= 0)) &&
+        (!('bookmarkedSubjectIds' in data) || (data.bookmarkedSubjectIds is list && data.bookmarkedSubjectIds.size() <= 60)) &&
+        (!('pdfDocs' in data) || (data.pdfDocs is map && data.pdfDocs.size() <= 60)) &&
+        (!('telemetry' in data) || (data.telemetry is map && data.telemetry.size() <= 60)) &&
+        (!('flashcards' in data) || (data.flashcards is map && data.flashcards.size() <= 40)) &&
+        (!('mocks' in data) || (data.mocks is map && data.mocks.size() <= 40)) &&
+        (!('recentSubjects' in data) || (data.recentSubjects is list && data.recentSubjects.size() <= 8));
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -384,6 +426,22 @@ service cloud.firestore {
         isValidUserProfile(request.resource.data, userId) &&
         (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
       allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Cross-device study progress sync: isolated single document ('progress') per user
+    match /users/{userId}/sync/{docId} {
+      allow read: if (isOwner(userId) && !isEmailBlocked() && docId == 'progress') || isAdmin();
+      allow create: if isOwner(userId) &&
+        !isEmailBlocked() &&
+        docId == 'progress' &&
+        uidUnchanged() &&
+        isValidProgressSync(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+        !isEmailBlocked() &&
+        docId == 'progress' &&
+        uidNotModified() &&
+        isValidProgressSync(request.resource.data, userId);
+      allow delete: if (isOwner(userId) && docId == 'progress') || isAdmin();
     }
 
     // Blocked email registry: admin-managed blocklist; users may only read their own email entry

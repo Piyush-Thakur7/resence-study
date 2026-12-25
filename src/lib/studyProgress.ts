@@ -42,6 +42,7 @@ const RECENT_KEY = 'resence_recent_subjects_v1';
 const TELEMETRY_KEY = 'resence_subject_telemetry_v2';
 const FLASHCARDS_KEY = 'resence_flashcards_v1';
 const MOCKS_KEY = 'resence_mocks_v1';
+const BOOKMARKS_KEY = 'resence_bookmarked_subjects_v1';
 
 const DEFAULT_TELEMETRY: SubjectStudyTelemetry = {
   timeSpentSec: 0,
@@ -185,6 +186,40 @@ export function clearFlashcardMap(subjectId: string): void {
   const store = readDict<Record<string, FlashcardStatus>>(FLASHCARDS_KEY);
   delete store[subjectId];
   writeJson(FLASHCARDS_KEY, store);
+}
+
+export function restoreFlashcardMap(
+  subjectId: string,
+  snapshot: Record<string, FlashcardStatus>
+): void {
+  const store = readDict<Record<string, FlashcardStatus>>(FLASHCARDS_KEY);
+  store[subjectId] = { ...snapshot };
+  writeJson(FLASHCARDS_KEY, store);
+}
+
+export function getBookmarkedSubjectIds(): string[] {
+  return readArray<string>(BOOKMARKS_KEY);
+}
+
+export function setBookmarkedSubjectIds(ids: string[]): string[] {
+  const unique = Array.from(new Set(ids)).slice(0, 60);
+  try {
+    window.localStorage.setItem('resence_bookmarks_updated_at_v1', String(Date.now()));
+  } catch {
+    // Ignore
+  }
+  writeJson(BOOKMARKS_KEY, unique);
+  return unique;
+}
+
+export function toggleBookmarkedSubject(subjectId: string): {
+  ids: string[];
+  bookmarked: boolean;
+} {
+  const prev = getBookmarkedSubjectIds();
+  const exists = prev.includes(subjectId);
+  const next = exists ? prev.filter((id) => id !== subjectId) : [subjectId, ...prev];
+  return { ids: setBookmarkedSubjectIds(next), bookmarked: !exists };
 }
 
 export function getCompletedMocks(): Record<string, MockResult> {
