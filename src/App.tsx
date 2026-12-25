@@ -308,9 +308,25 @@ export function App() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  // Track initial portal visit cleanly on idle after first paint
+  // Track initial portal visit cleanly on idle after first paint,
+  // and warm the lightweight AboutHub chunk so the Offline Library opens even in airplane mode
   useEffect(() => {
     trackVisit();
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const warm = () => {
+      void import('./components/AboutHub').catch(() => {});
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
+      .requestIdleCallback;
+    if (typeof ric === 'function') {
+      const id = ric(warm, { timeout: 2500 });
+      return () => {
+        const cancelRic = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+        cancelRic?.(id);
+      };
+    }
+    const t = window.setTimeout(warm, 1200);
+    return () => window.clearTimeout(t);
   }, []);
 
   // Firebase Auth listener with failsafe timeouts so slow/blocked networks never stall startup

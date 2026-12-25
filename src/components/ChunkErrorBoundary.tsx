@@ -22,6 +22,8 @@ function isChunkLoadError(err: unknown): boolean {
  */
 export function tryControlledChunkReload(): boolean {
   if (typeof window === 'undefined') return false;
+  // Never auto-reload when offline: reloading offline cannot fetch uncached chunks
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   try {
     const last = Number(window.sessionStorage.getItem(RETRY_STORAGE_KEY) || '0');
     const now = Date.now();
