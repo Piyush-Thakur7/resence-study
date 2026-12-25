@@ -1,7 +1,8 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowRight,
+  Bookmark,
   BookOpen,
   Brain,
   CheckSquare,
@@ -18,15 +19,26 @@ import {
   Search,
   Sun,
   User as UserIcon,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { ChunkErrorBoundary, lazyWithRetry } from './components/ChunkErrorBoundary';
 import {
   clearRecentSearches,
   getRecentSearches,
+  restoreRecentSearches,
   saveRecentSearch,
   searchSubjects,
 } from './lib/subjectSearch';
+import { useDebouncedValue } from './lib/useDebouncedValue';
+import { EmptyState } from './components/EmptyState';
+import { HubSkeleton, WorkspaceSkeleton } from './components/Skeletons';
+import { useToast } from './components/ToastProvider';
+import {
+  scheduleProgressCloudPush,
+  stopProgressCloudSync,
+  syncProgressOnSignIn,
+} from './lib/progressSync';
 import {
   HONOURS_TRACK_LABELS,
   SEMESTERS as BCA_SEMESTERS,
@@ -67,6 +79,7 @@ import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
 import { ResenceLogo } from './components/ResenceLogo';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 import {
+  getBookmarkedSubjectIds,
   getRecentSubjects,
   getStudyStats,
   recordRecentSubject,
@@ -104,7 +117,9 @@ const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide', 'flashcards'
 const VALID_SPECS: SpecializationKey[] = ['group-a', 'group-b', 'group-c'];
 const VALID_TRACKS: HonoursTrackKey[] = ['honours', 'honours-research'];
 
-type FormatFilter = 'all' | 'theory-75' | 'objective-mcq';
+type FormatFilter = 'all' | 'theory-75' | 'objective-mcq' | 'saved';
+
+const SEARCH_PAGE_SIZE = 12;
 
 function defaultTabForSubject(sub: SubjectItem): TabKey {
   return getExamFormat(sub) === 'objective-mcq' && getObjectiveMcqCount(sub.id) > 0
@@ -174,7 +189,12 @@ function buildUrl(next: RouteState): string {
 }
 
 export function App() {
+  const { showToast } = useToast();
   const [theme, setTheme] = useState<ThemeMode>(() => getInitialTheme());
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+  const [searchPageLimit, setSearchPageLimit] = useState<number>(SEARCH_PAGE_SIZE);
   const [authReady, setAuthReady] = useState(() => {
     if (!isFirebaseConfigured || typeof window === 'undefined') return true;
     try {
@@ -203,17 +223,74 @@ export function App() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(initial.subjectId);
   const [activeTab, setActiveTab] = useState<TabKey>(initial.tab);
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 180);
+  const deferredQuery = useDeferredValue(debouncedQuery);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => getRecentSearches());
   const [searchFocused, setSearchFocused] = useState(false);
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
   const [progressTick, setProgressTick] = useState(0);
 
   // Sync live study telemetry updates from Workspace / Flashcards / Mocks / PdfCanvasViewer
+  // and debounce cloud progress push for signed-in users
   useEffect(() => {
-    const onTelemetry = () => setProgressTick((t) => t + 1);
+    const onTelemetry = () => {
+      setProgressTick((t) => t + 1);
+      if (user?.uid) {
+        scheduleProgressCloudPush(user.uid);
+      }
+    };
     window.addEventListener('resence-progress-updated', onTelemetry);
     return () => window.removeEventListener('resence-progress-updated', onTelemetry);
-  }, []);
+  }, [user?.uid]);
+
+  // Monitor browser online/offline transitions cleanly for slow/airplane-mode awareness
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOffline(false);
+      showToast({
+        title: 'Back online',
+        description: 'Live sync and full study catalog restored.',
+        tone: 'success',
+      });
+      if (user?.uid) {
+        void syncProgressOnSignIn(user.uid);
+      }
+    };
+    const onOffline = () => {
+      setIsOffline(true);
+      showToast({
+        title: 'Offline mode active',
+        description: 'Saved offline PDFs and local progress remain available.',
+        tone: 'warning',
+      });
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [showToast, user?.uid]);
+
+  // Notify cleanly when a newer PWA Service Worker version is ready
+  useEffect(() => {
+    const onSwUpdate = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ apply?: () => void }>).detail;
+      if (!detail?.apply) return;
+      showToast({
+        title: 'App update ready',
+        description: 'Refresh to load the latest notes and improvements.',
+        tone: 'info',
+        durationMs: 0,
+        action: {
+          label: 'Refresh',
+          onClick: () => detail.apply?.(),
+        },
+      });
+    };
+    window.addEventListener('resence-sw-update', onSwUpdate);
+    return () => window.removeEventListener('resence-sw-update', onSwUpdate);
+  }, [showToast]);
 
   // Sync theme to DOM
   useEffect(() => {
@@ -278,6 +355,7 @@ export function App() {
           isGuest: false,
         });
         void touchUserLogin(u);
+        void syncProgressOnSignIn(u.uid);
         let loadedProfile: UserProfile | null = null;
         try {
           const p = await Promise.race<UserProfile | null>([
@@ -336,6 +414,7 @@ export function App() {
         }
       } else {
         loginTrackedRef.current = null;
+        stopProgressCloudSync();
         try {
           window.localStorage.removeItem('resence_has_session');
         } catch {
@@ -475,17 +554,21 @@ export function App() {
   }, [semMeta, selectedSpec]);
 
   const searchMatches = useMemo(() => {
-    return searchSubjects(activeSubjectsList, query);
-  }, [query, activeSubjectsList]);
+    return searchSubjects(activeSubjectsList, deferredQuery);
+  }, [deferredQuery, activeSubjectsList]);
 
   const searchResults = useMemo(() => searchMatches.map((m) => m.subject), [searchMatches]);
+  const paginatedSearchResults = useMemo(
+    () => searchResults.slice(0, searchPageLimit),
+    [searchResults, searchPageLimit]
+  );
 
   const otherDegree: DegreeKey = degree === 'bca' ? 'bba' : 'bca';
   const otherDegreeMatches = useMemo(() => {
-    if (!query.trim() || searchResults.length > 0) return [];
+    if (!deferredQuery.trim() || searchResults.length > 0) return [];
     const list = otherDegree === 'bba' ? BBA_SUBJECTS : BCA_SUBJECTS;
-    return searchSubjects(list, query).map((m) => m.subject);
-  }, [query, searchResults.length, otherDegree]);
+    return searchSubjects(list, deferredQuery).map((m) => m.subject);
+  }, [deferredQuery, searchResults.length, otherDegree]);
 
   const semesterSubjects = useMemo(() => {
     return activeSubjectsList.filter((s) => {
@@ -511,6 +594,11 @@ export function App() {
   const recentSubjects = useMemo(() => {
     void progressTick;
     return getRecentSubjects();
+  }, [progressTick]);
+
+  const bookmarkedIds = useMemo(() => {
+    void progressTick;
+    return new Set(getBookmarkedSubjectIds());
   }, [progressTick]);
 
   const openExamPatternGuide = useCallback(() => {
@@ -605,6 +693,7 @@ export function App() {
   };
   const onSearchChange = (value: string) => {
     setQuery(value);
+    setSearchPageLimit(SEARCH_PAGE_SIZE);
     if (selectedSubjectId || activeView !== 'home') {
       navigate({ subjectId: null, view: 'home' }, true);
     }
@@ -651,11 +740,18 @@ export function App() {
     all: semesterSubjects.length,
     'theory-75': semesterSubjects.filter((x) => getExamFormat(x) === 'theory-75').length,
     'objective-mcq': semesterSubjects.filter((x) => getExamFormat(x) === 'objective-mcq').length,
+    saved: semesterSubjects.filter((x) => bookmarkedIds.has(x.id)).length,
   };
   const effectiveFilter: FormatFilter =
-    formatFilter !== 'all' && formatCounts[formatFilter] === 0 ? 'all' : formatFilter;
+    formatFilter !== 'all' && formatFilter !== 'saved' && formatCounts[formatFilter] === 0
+      ? 'all'
+      : formatFilter;
   const passesFilter = (x: SubjectItem) =>
-    effectiveFilter === 'all' || getExamFormat(x) === effectiveFilter;
+    effectiveFilter === 'all'
+      ? true
+      : effectiveFilter === 'saved'
+      ? bookmarkedIds.has(x.id)
+      : getExamFormat(x) === effectiveFilter;
   const filteredMain = mainSubjects.filter(passesFilter);
   const filteredOr = orSubjects.filter(passesFilter);
 
@@ -883,8 +979,19 @@ export function App() {
                     style={{ fontSize: '0.72rem' }}
                     onMouseDown={(e) => {
                       e.preventDefault();
+                      const prev = [...recentSearches];
                       clearRecentSearches();
                       setRecentSearches([]);
+                      showToast({
+                        title: 'Recent searches cleared',
+                        tone: 'info',
+                        action: {
+                          label: 'Undo',
+                          onClick: () => {
+                            setRecentSearches(restoreRecentSearches(prev));
+                          },
+                        },
+                      });
                     }}
                   >
                     Clear
@@ -910,6 +1017,19 @@ export function App() {
           </div>
 
           <div className="topbar-actions">
+            {isOffline && (
+              <button
+                type="button"
+                className="rs-offline-pill"
+                onClick={() => {
+                  setAboutTab('privacy');
+                  goView('about');
+                }}
+                title="You are offline — tap to view saved offline PDFs"
+              >
+                <WifiOff size={13} /> Offline
+              </button>
+            )}
             <span className="desktop-only">{resumePill}</span>
             <button
               type="button"
@@ -978,14 +1098,7 @@ export function App() {
             onGoHome={goHome}
           >
             <Suspense
-              fallback={
-                <div
-                  className="panel-card"
-                  style={{ textAlign: 'center', padding: '32px', color: 'var(--ink-muted)' }}
-                >
-                  Loading workspace…
-                </div>
-              }
+              fallback={selectedSubject ? <WorkspaceSkeleton /> : <HubSkeleton />}
             >
               {activeView === 'aptitude' && !selectedSubject ? (
               <AptitudeHub onBack={goHome} />
@@ -1053,14 +1166,17 @@ export function App() {
                 </div>
                 {searchResults.length === 0 ? (
                   <div style={{ display: 'grid', gap: '16px' }}>
-                    <div className="panel-card">
-                      <p style={{ margin: '0 0 10px', color: 'var(--ink-muted)' }}>
-                        No {degree.toUpperCase()} subjects matched “{query}”. Try acronyms like{' '}
-                        <strong>DBMS</strong>, <strong>OS</strong>, <strong>SE</strong>,{' '}
-                        <strong>CN</strong>, <strong>IKS</strong>, or compact codes like{' '}
-                        <strong>BCA3002T</strong>.
-                      </p>
-                      <div className="recent-search-chips">
+                    <EmptyState
+                      icon={Search}
+                      title={`No ${degree.toUpperCase()} subjects matched “${query}”`}
+                      description="Try subject acronyms like DBMS, OS, SE, CN, IKS, or compact codes like BCA3002T."
+                      actionLabel="Clear search"
+                      onAction={() => {
+                        setQuery('');
+                        setSearchOpen(false);
+                      }}
+                    >
+                      <div className="recent-search-chips" style={{ justifyContent: 'center', marginTop: '10px' }}>
                         {['DBMS', 'BCA3002T', 'OS', 'SE', 'CN', 'EVS'].map((suggestion) => (
                           <button
                             key={suggestion}
@@ -1072,7 +1188,7 @@ export function App() {
                           </button>
                         ))}
                       </div>
-                    </div>
+                    </EmptyState>
                     {otherDegreeMatches.length > 0 && (
                       <div>
                         <h3 className="subjects-heading" style={{ fontSize: '1rem', marginBottom: '10px' }}>
@@ -1083,7 +1199,23 @@ export function App() {
                     )}
                   </div>
                 ) : (
-                  renderGrid(searchResults, true)
+                  <>
+                    {renderGrid(paginatedSearchResults, true)}
+                    {searchResults.length > paginatedSearchResults.length && (
+                      <div className="rs-pagination-bar">
+                        <span className="rs-pagination-meta">
+                          Showing {paginatedSearchResults.length} of {searchResults.length} subjects
+                        </span>
+                        <button
+                          type="button"
+                          className="pill-btn active"
+                          onClick={() => setSearchPageLimit((prev) => prev + SEARCH_PAGE_SIZE)}
+                        >
+                          Load more
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </section>
             ) : (
@@ -1113,6 +1245,7 @@ export function App() {
                       { key: 'all', label: 'All' },
                       { key: 'theory-75', label: 'Theory' },
                       { key: 'objective-mcq', label: 'Objective MCQ' },
+                      { key: 'saved', label: 'Saved' },
                     ] as { key: FormatFilter; label: string }[]
                   )
                     .filter((f) => f.key === 'all' || formatCounts[f.key] > 0)
@@ -1124,6 +1257,7 @@ export function App() {
                         aria-pressed={effectiveFilter === f.key}
                         onClick={() => setFormatFilter(f.key)}
                       >
+                        {f.key === 'saved' && <Bookmark size={12} />}
                         {f.label} <span className="pill-count">{formatCounts[f.key]}</span>
                       </button>
                     ))}
@@ -1196,11 +1330,21 @@ export function App() {
               )}
 
               {filteredMain.length === 0 && filteredOr.length === 0 && (
-                <div className="panel-card">
-                  <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
-                    No subjects in this filter for Semester {semMeta.roman}.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={effectiveFilter === 'saved' ? Bookmark : BookOpen}
+                  title={
+                    effectiveFilter === 'saved'
+                      ? `No saved subjects in Semester ${semMeta.roman}`
+                      : `No subjects in this filter for Semester ${semMeta.roman}`
+                  }
+                  description={
+                    effectiveFilter === 'saved'
+                      ? 'Open any subject and tap the bookmark icon to keep quick access here.'
+                      : 'Switch back to All to browse every course in this semester.'
+                  }
+                  actionLabel="Show all courses"
+                  onAction={() => setFormatFilter('all')}
+                />
               )}
             </div>
           )}

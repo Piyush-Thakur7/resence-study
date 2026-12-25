@@ -112,6 +112,17 @@ export function getVideoThumbnailUrl(
   return null;
 }
 
+/**
+ * Converts a standard YouTube JPG thumbnail into its lighter WebP equivalent
+ * (`vi_webp/.../hqdefault.webp`) while keeping the original JPG as fallback.
+ */
+export function getWebpThumbnailUrl(jpgUrl: string | null): string | null {
+  if (!jpgUrl) return null;
+  const match = jpgUrl.match(/^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]+)\/([a-z0-9_]+)\.jpg$/i);
+  if (!match) return null;
+  return `https://i.ytimg.com/vi_webp/${match[1]}/${match[2]}.webp`;
+}
+
 export function withAutoplay(embedUrl: string): string {
   if (/[?&]autoplay=/.test(embedUrl)) return embedUrl;
   return `${embedUrl}${embedUrl.includes('?') ? '&' : '?'}autoplay=1`;

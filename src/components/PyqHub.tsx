@@ -24,6 +24,11 @@ import {
 } from '../data/pyqCatalog';
 import { PdfCanvasViewer } from './PdfCanvasViewer';
 import { trackEvent } from '../lib/analytics';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
+import { EmptyState } from './EmptyState';
+import { useToast } from './ToastProvider';
+
+const PYQ_PAGE_SIZE = 12;
 
 interface PyqHubProps {
   initialDegree: DegreeKey;
@@ -97,6 +102,7 @@ const PYQ_SHORT_ALIASES: Record<string, string[]> = {
 };
 
 export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) {
+  const { showToast } = useToast();
   const initState = useMemo(
     () => readInitialPyqFilters(initialDegree, initialSemester),
     [initialDegree, initialSemester]
@@ -108,11 +114,17 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
   const [subjectId, setSubjectId] = useState<string>(initState.subjectId);
   const [year, setYear] = useState<string>(initState.year);
   const [search, setSearch] = useState<string>(initState.search);
+  const debouncedSearch = useDebouncedValue(search, 180);
+  const [visibleLimit, setVisibleLimit] = useState<number>(PYQ_PAGE_SIZE);
   const [previewDoc, setPreviewDoc] = useState<PyqEntry | null>(() => {
     if (!initState.paperId) return null;
     return ALL_PYQ_ENTRIES.find((e) => e.id === initState.paperId) ?? null;
   });
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setVisibleLimit(PYQ_PAGE_SIZE);
+  }, [degree, paperTab, semester, subjectId, year, debouncedSearch]);
 
   // Sync every selected filter & previewed paper into the browser URL so links reproduce exact state
   useEffect(() => {
@@ -157,8 +169,8 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
   }, [paperTab]);
 
   const filteredEntries = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const qCompact = compactText(search);
+    const q = debouncedSearch.trim().toLowerCase();
+    const qCompact = compactText(debouncedSearch);
     return ALL_PYQ_ENTRIES.filter((item) => {
       if (item.degree !== degree) return false;
       if (item.paperType !== paperTab) return false;
@@ -174,7 +186,13 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
       }
       return true;
     });
-  }, [degree, paperTab, semester, subjectId, year, search]);
+  }, [degree, paperTab, semester, subjectId, year, debouncedSearch]);
+
+  const paginatedEntries = useMemo(
+    () => filteredEntries.slice(0, visibleLimit),
+    [filteredEntries, visibleLimit]
+  );
+  const hasMoreEntries = filteredEntries.length > paginatedEntries.length;
 
   const officialCount = useMemo(
     () => ALL_PYQ_ENTRIES.filter((e) => e.degree === degree && e.paperType === 'official-pyq').length,
@@ -215,6 +233,11 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
     try {
       await navigator.clipboard.writeText(url);
       setCopiedId(item.id);
+      showToast({
+        title: 'Direct paper link copied',
+        description: `${item.subjectCode} · ${item.title}`,
+        tone: 'success',
+      });
       window.setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 2200);
     } catch {
       window.prompt('Copy paper link:', url);
@@ -402,73 +425,108 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
           </div>
         </div>
       ) : filteredEntries.length === 0 ? (
-        <div className="panel-card">
-          <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
-            No papers matched your selected filters. Try clearing your search or switching semesters.
-          </p>
-        </div>
+        <EmptyState
+          icon={FileArchive}
+          title="No papers matched these filters"
+          description="Try clearing your search query or switching to All Semesters to see every available paper."
+          actionLabel="Reset filters"
+          onAction={() => {
+            setSearch('');
+            setSemester(0);
+            setSubjectId('ALL');
+            setYear('ALL');
+          }}
+        />
       ) : (
-        <div className="pyq-results-grid">
-          {filteredEntries.map((item) => (
-            <div key={item.id} className="pyq-paper-card">
-              <div className="pyq-meta-row">
-                <span className="code-badge">{item.subjectCode}</span>
-                <span className="vbadge">Sem {item.semester}</span>
-                <span className="vbadge playlist">{item.year}</span>
-                <span className="vbadge oneshot">{item.paperTypeLabel}</span>
-              </div>
+        <>
+          <div className="pyq-results-grid">
+            {paginatedEntries.map((item) => (
+              <div key={item.id} className="pyq-paper-card">
+                <div className="pyq-meta-row">
+                  <span className="code-badge">{item.subjectCode}</span>
+                  <span className="vbadge">Sem {item.semester}</span>
+                  <span className="vbadge playlist">{item.year}</span>
+                  <span className="vbadge oneshot">{item.paperTypeLabel}</span>
+                </div>
 
-              <h3 className="pyq-item-title">{item.title}</h3>
-              <p className="pyq-item-sub">
-                <BookOpen size={13} style={{ verticalAlign: '-2px', marginRight: '5px' }} />
-                {item.subjectTitle} · {item.tag}
-              </p>
+                <h3 className="pyq-item-title">{item.title}</h3>
+                <p className="pyq-item-sub">
+                  <BookOpen size={13} style={{ verticalAlign: '-2px', marginRight: '5px' }} />
+                  {item.subjectTitle} · {item.tag}
+                </p>
 
-              <div className="pyq-card-actions" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                {item.url ? (
-                  <>
-                    <button
-                      type="button"
-                      className="download-syllabus-btn pyq-preview-btn"
-                      onClick={() => {
-                        setPreviewDoc(item);
-                        trackEvent('pdf_open', {
-                          label: `${item.subjectCode} · ${item.title}`,
-                          subjectCode: item.subjectCode,
-                          degree: item.degree,
-                          semester: item.semester,
-                          path: item.url,
-                        });
-                      }}
-                    >
-                      <Eye size={15} /> Preview &amp; Download
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => void handleCopyLink(item)}
-                      title="Copy direct shareable link"
-                      aria-label={`Copy link for ${item.title}`}
-                    >
-                      {copiedId === item.id ? <Check size={14} /> : <Copy size={14} />}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => handleWhatsappShare(item)}
-                      title="Share on WhatsApp"
-                      aria-label={`Share ${item.title} on WhatsApp`}
-                    >
-                      <Share2 size={14} />
-                    </button>
-                  </>
-                ) : (
-                  <span className="type-badge">Pending Upload</span>
-                )}
+                <div className="pyq-card-actions" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {item.url ? (
+                    <>
+                      <button
+                        type="button"
+                        className="download-syllabus-btn pyq-preview-btn"
+                        onClick={() => {
+                          setPreviewDoc(item);
+                          trackEvent('pdf_open', {
+                            label: `${item.subjectCode} · ${item.title}`,
+                            subjectCode: item.subjectCode,
+                            degree: item.degree,
+                            semester: item.semester,
+                            path: item.url,
+                          });
+                        }}
+                      >
+                        <Eye size={15} /> Preview &amp; Download
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => void handleCopyLink(item)}
+                        title="Copy direct shareable link"
+                        aria-label={`Copy link for ${item.title}`}
+                      >
+                        {copiedId === item.id ? <Check size={14} /> : <Copy size={14} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => handleWhatsappShare(item)}
+                        title="Share on WhatsApp"
+                        aria-label={`Share ${item.title} on WhatsApp`}
+                      >
+                        <Share2 size={14} />
+                      </button>
+                    </>
+                  ) : (
+                    <span className="type-badge">Pending Upload</span>
+                  )}
+                </div>
               </div>
+            ))}
+          </div>
+
+          {filteredEntries.length > PYQ_PAGE_SIZE && (
+            <div className="rs-pagination-bar">
+              <span className="rs-pagination-meta">
+                Showing {paginatedEntries.length} of {filteredEntries.length} papers
+              </span>
+              {hasMoreEntries && (
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="pill-btn active"
+                    onClick={() => setVisibleLimit((prev) => prev + PYQ_PAGE_SIZE)}
+                  >
+                    Load {Math.min(PYQ_PAGE_SIZE, filteredEntries.length - paginatedEntries.length)} more
+                  </button>
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    onClick={() => setVisibleLimit(filteredEntries.length)}
+                  >
+                    Show all
+                  </button>
+                </div>
+              )}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
 
       {/* PDF Preview + Download Modal */}

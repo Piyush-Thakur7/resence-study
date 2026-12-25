@@ -1,5 +1,6 @@
 import { Component, type ComponentType, type ErrorInfo, type ReactNode, lazy } from 'react';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
+import { captureError } from '../lib/errorTracker';
 
 const RETRY_STORAGE_KEY = 'resence_chunk_reload_at';
 
@@ -86,9 +87,9 @@ export class ChunkErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    if (import.meta.env.DEV) {
-      console.error('Resence route error boundary caught:', error, info);
-    }
+    captureError(error, 'boundary', {
+      componentStack: (info.componentStack || '').slice(0, 240),
+    });
     if (isChunkLoadError(error)) {
       tryControlledChunkReload();
     }

@@ -8,12 +8,26 @@ import {
   ExternalLink,
   FileText,
   GraduationCap,
+  HardDrive,
   LogOut,
   ShieldCheck,
   Trash2,
   Users,
 } from 'lucide-react';
 import { deleteCurrentUserAccount, getCurrentAuthUser, signOutUser } from '../lib/firebase';
+import {
+  clearAllOfflinePdfs,
+  formatBytes,
+  getStorageSummary,
+  listOfflinePdfs,
+  removePdfOffline,
+  savePdfOffline,
+  type OfflinePdfMeta,
+  type StorageSummary,
+} from '../lib/offlineCache';
+import { getRoleLabel, resolveUserRole } from '../lib/rbac';
+import { EmptyState } from './EmptyState';
+import { useToast } from './ToastProvider';
 
 export type AboutSubTab = 'overview' | 'nep' | 'exam-pattern' | 'privacy';
 
@@ -69,15 +83,42 @@ const CONTRIBUTORS = [
 ];
 
 export function AboutHub({ initialTab = 'overview', onBack }: AboutHubProps) {
+  const { showToast } = useToast();
   const [subTab, setSubTab] = useState<AboutSubTab>(initialTab);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteMsg, setDeleteMsg] = useState<string | null>(null);
+  const [offlineItems, setOfflineItems] = useState<OfflinePdfMeta[]>([]);
+  const [evictedCount, setEvictedCount] = useState(0);
+  const [storageInfo, setStorageInfo] = useState<StorageSummary | null>(null);
   const currentUser = getCurrentAuthUser();
+  const userRole = resolveUserRole(currentUser);
 
   useEffect(() => {
     setSubTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    if (subTab !== 'privacy') return;
+    let active = true;
+    const refreshOffline = async () => {
+      const [{ items, evictedCount: evicted }, summary] = await Promise.all([
+        listOfflinePdfs(),
+        getStorageSummary(),
+      ]);
+      if (!active) return;
+      setOfflineItems(items);
+      setEvictedCount(evicted);
+      setStorageInfo(summary);
+    };
+    void refreshOffline();
+    const onUpdate = () => void refreshOffline();
+    window.addEventListener('resence-offline-updated', onUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('resence-offline-updated', onUpdate);
+    };
+  }, [subTab]);
 
   const handleDeleteData = async () => {
     setDeleting(true);
@@ -308,9 +349,9 @@ export function AboutHub({ initialTab = 'overview', onBack }: AboutHubProps) {
                 </p>
               </div>
               <div className="unit-box">
-                <h4>2. Local Browser Storage</h4>
+                <h4>2. Local &amp; Synced Study Progress</h4>
                 <p>
-                  Your reading progress, PDF bookmarks, last-read page, flashcards mastery, Exam Rescue checkboxes, and recent searches are saved directly in your browser’s localStorage so repeat loads work even on slow mobile networks.
+                  Your reading progress, PDF bookmarks, last-read page, flashcards mastery, Exam Rescue checkboxes, and recent searches are saved instantly in your browser so repeat loads work even in airplane mode. When signed in, a compact snapshot of your bookmarks, last-read PDF pages, and study progress also syncs privately to your own Firestore account so you can continue across devices.
                 </p>
               </div>
               <div className="unit-box">
@@ -324,12 +365,88 @@ export function AboutHub({ initialTab = 'overview', onBack }: AboutHubProps) {
 
           <div className="panel-card">
             <div className="card-head-inline">
+              <HardDrive size={18} />
+              <h3>Offline Saved Study Material</h3>
+            </div>
+            <p className="section-sub-copy" style={{ marginTop: '8px' }}>
+              {storageInfo?.supported
+                ? `${offlineItems.length} PDF${offlineItems.length === 1 ? '' : 's'} saved for airplane-mode reading (${formatBytes(storageInfo.savedBytes)} used${
+                    storageInfo.quotaBytes ? ` of ${formatBytes(storageInfo.quotaBytes)} browser quota` : ''
+                  }).`
+                : 'Offline Cache Storage is unavailable in this browser or private window.'}
+            </p>
+            {evictedCount > 0 && (
+              <div className="auth-notice" style={{ marginTop: '10px' }}>
+                Your browser cleared {evictedCount} older cached PDF{evictedCount === 1 ? '' : 's'} to free device space. Re-open any subject to save it again.
+              </div>
+            )}
+
+            {offlineItems.length === 0 ? (
+              <div style={{ marginTop: '12px' }}>
+                <EmptyState
+                  icon={HardDrive}
+                  title="No offline PDFs saved yet"
+                  description="Open any subject's Notes or Model Papers and tap Save Offline to read without internet."
+                />
+              </div>
+            ) : (
+              <div className="rs-offline-list" style={{ marginTop: '12px' }}>
+                {offlineItems.map((item) => (
+                  <div key={item.url} className="rs-offline-row">
+                    <div>
+                      <div className="rs-offline-title">{item.title}</div>
+                      <div className="rs-offline-meta">
+                        {formatBytes(item.sizeBytes)} · Saved {new Date(item.savedAt).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      onClick={async () => {
+                        const removed = await removePdfOffline(item.url);
+                        if (removed) {
+                          showToast({
+                            title: 'Removed offline PDF',
+                            description: removed.title,
+                            tone: 'info',
+                            action: {
+                              label: 'Undo',
+                              onClick: () => {
+                                void savePdfOffline(removed.url, removed.title);
+                              },
+                            },
+                          });
+                        }
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    onClick={async () => {
+                      await clearAllOfflinePdfs();
+                      showToast({ title: 'Cleared all offline PDFs', tone: 'info' });
+                    }}
+                  >
+                    Clear All Offline Cache
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="panel-card">
+            <div className="card-head-inline">
               <Trash2 size={18} />
               <h3>Your Data Control &amp; Account Deletion</h3>
             </div>
             <p className="section-sub-copy" style={{ marginTop: '10px' }}>
               {currentUser
-                ? `Signed in as ${currentUser.email || currentUser.displayName || 'Student'}. Deleting your data permanently removes your Firestore profile and resets your study progress on this device.`
+                ? `Signed in as ${currentUser.email || currentUser.displayName || 'Student'} (${getRoleLabel(userRole)}). Deleting your data permanently removes your Firestore profile, synced progress, and local study data on this device.`
                 : 'You are currently browsing as a Guest. You can clear all locally saved study progress, bookmarks, and history on this device anytime.'}
             </p>
 

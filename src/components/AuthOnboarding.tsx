@@ -14,6 +14,8 @@ import {
 import { SPECIALIZATION_LABELS, type HonoursTrackKey, type SpecializationKey } from '../data/syllabus';
 import { BBA_SPECIALIZATION_LABELS } from '../data/bbaSyllabus';
 import type { ThemeMode } from '../lib/theme';
+import { validateDisplayName, validateSemester } from '../lib/validation';
+import { useToast } from './ToastProvider';
 
 interface LoginGateProps {
   onGuestContinue: () => void;
@@ -247,8 +249,10 @@ export function ProfileSetup({
   const [honoursTrack, setHonoursTrack] = useState<HonoursTrackKey>(
     (existingProfile?.honoursTrack as HonoursTrackKey) || 'honours'
   );
+  const { showToast } = useToast();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const showBcaSpec = degree === 'bca' && semester >= 3;
   const showBbaSpec = degree === 'bba' && semester >= 5;
@@ -256,10 +260,18 @@ export function ProfileSetup({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!displayName.trim()) {
-      setError('Please enter your name.');
+    const nameCheck = validateDisplayName(displayName);
+    if (!nameCheck.valid) {
+      setNameError(nameCheck.error);
+      setError(nameCheck.error);
       return;
     }
+    const semCheck = validateSemester(semester);
+    if (!semCheck.valid) {
+      setError(semCheck.error);
+      return;
+    }
+    setNameError(null);
     setSaving(true);
     setError(null);
     const now = new Date().toISOString();
@@ -286,6 +298,11 @@ export function ProfileSetup({
 
     try {
       await saveUserProfile(profile);
+      showToast({
+        title: 'Study profile saved',
+        description: `${profile.degree.toUpperCase()} · Semester ${profile.semester} ready.`,
+        tone: 'success',
+      });
       onSaved(profile);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save profile.');
@@ -296,7 +313,7 @@ export function ProfileSetup({
 
   return (
     <div className="auth-shell">
-      <form className="auth-card" style={{ maxWidth: '520px' }} onSubmit={handleSubmit}>
+      <form className="auth-card" style={{ maxWidth: '520px' }} onSubmit={handleSubmit} noValidate>
         <div className="auth-kicker">Student Profile</div>
         <h2 className="auth-title" style={{ fontSize: '1.75rem' }}>
           {existingProfile ? 'Update Your Study Profile' : 'Personalize Your Dashboard'}
@@ -311,11 +328,28 @@ export function ProfileSetup({
             <input
               type="text"
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => {
+                setDisplayName(e.target.value);
+                if (nameError) {
+                  const nextCheck = validateDisplayName(e.target.value);
+                  setNameError(nextCheck.valid ? null : nextCheck.error);
+                }
+              }}
+              onBlur={() => {
+                const check = validateDisplayName(displayName);
+                setNameError(check.valid ? null : check.error);
+              }}
               placeholder="e.g. Piyush Singh"
               maxLength={80}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? 'profile-name-error' : undefined}
               required
             />
+            {nameError && (
+              <span id="profile-name-error" className="rs-field-error" role="alert">
+                {nameError}
+              </span>
+            )}
           </label>
 
           <div className="form-field">

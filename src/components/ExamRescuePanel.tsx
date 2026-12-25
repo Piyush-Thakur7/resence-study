@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Circle, Clock, Sparkles, Zap } from 'lucide-r
 import type { SubjectItem } from '../data/syllabus';
 import type { ExamFormat } from '../lib/examFormat';
 import type { TabKey } from './SubjectWorkspace';
+import { useToast } from './ToastProvider';
 
 type HorizonKey = '1h' | '3h' | '6h' | '1d';
 
@@ -296,6 +297,7 @@ export function ExamRescuePanel({
   hasMock,
   onJumpTab,
 }: ExamRescuePanelProps) {
+  const { showToast } = useToast();
   const [horizon, setHorizon] = useState<HorizonKey>('3h');
   const [checkedIds, setCheckedIds] = useState<string[]>(() => loadChecked(subject.id, '3h'));
 
@@ -308,12 +310,27 @@ export function ExamRescuePanel({
     [subject, horizon, examFormat, hasFlashcards, hasMock]
   );
 
-  const toggleItem = (id: string) => {
-    const next = checkedIds.includes(id)
-      ? checkedIds.filter((x) => x !== id)
-      : [...checkedIds, id];
+  const toggleItem = (id: string, title?: string) => {
+    const prev = checkedIds;
+    const wasChecked = prev.includes(id);
+    const next = wasChecked ? prev.filter((x) => x !== id) : [...prev, id];
     setCheckedIds(next);
     saveChecked(subject.id, horizon, next);
+
+    if (wasChecked) {
+      showToast({
+        title: 'Sprint step unmarked',
+        description: title,
+        tone: 'info',
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            setCheckedIds(prev);
+            saveChecked(subject.id, horizon, prev);
+          },
+        },
+      });
+    }
   };
 
   const completedCount = plan.filter((b) => checkedIds.includes(b.id)).length;
@@ -371,7 +388,7 @@ export function ExamRescuePanel({
                 type="button"
                 className="rescue-check-btn"
                 aria-label={done ? `Unmark ${block.title}` : `Mark ${block.title} completed`}
-                onClick={() => toggleItem(block.id)}
+                onClick={() => toggleItem(block.id, block.title)}
               >
                 {done ? <CheckCircle2 size={18} /> : <Circle size={18} />}
               </button>

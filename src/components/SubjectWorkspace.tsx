@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
   BookOpen,
   Check,
   CheckSquare,
@@ -25,15 +26,23 @@ import { MockTestPanel } from './MockTestPanel';
 import { ExamRescuePanel } from './ExamRescuePanel';
 import { getSubjectFlashcards } from '../data/allFlashcards';
 import { getSubjectVideos } from '../data/subjectVideos';
-import { getVideoThumbnailUrl, withAutoplay } from '../data/videoThumbnails';
+import {
+  getVideoThumbnailUrl,
+  getWebpThumbnailUrl,
+  withAutoplay,
+} from '../data/videoThumbnails';
 import { getExamFormat } from '../lib/examFormat';
 import { getObjectiveMockBank } from '../lib/objectiveBanks';
 import {
   addStudySeconds,
+  getBookmarkedSubjectIds,
   recordPdfProgress,
   recordVideoWatch,
+  setBookmarkedSubjectIds,
+  toggleBookmarkedSubject,
 } from '../lib/studyProgress';
 import { trackEvent } from '../lib/analytics';
+import { useToast } from './ToastProvider';
 import type { LucideIcon } from 'lucide-react';
 
 export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'flashcards' | 'mock' | 'mcq';
@@ -55,11 +64,15 @@ export function SubjectWorkspace({
   onBack,
   onOpenExamPattern,
 }: SubjectWorkspaceProps) {
+  const { showToast } = useToast();
   const [selectedVideoIdx, setSelectedVideoIdx] = useState<number | null>(null);
   const [videoFullscreen, setVideoFullscreen] = useState(false);
   const [syllabusModalOpen, setSyllabusModalOpen] = useState(false);
   const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({});
   const [copiedLink, setCopiedLink] = useState(false);
+  const [bookmarked, setBookmarked] = useState<boolean>(() =>
+    getBookmarkedSubjectIds().includes(subject.id)
+  );
   const playerBoxRef = useRef<HTMLDivElement | null>(null);
 
   // Reset player & modal when switching subjects
@@ -68,7 +81,26 @@ export function SubjectWorkspace({
     setVideoFullscreen(false);
     setSyllabusModalOpen(false);
     setFailedThumbs({});
+    setBookmarked(getBookmarkedSubjectIds().includes(subject.id));
   }, [subject.id]);
+
+  const handleToggleBookmark = () => {
+    const prevIds = getBookmarkedSubjectIds();
+    const { bookmarked: nowBookmarked } = toggleBookmarkedSubject(subject.id);
+    setBookmarked(nowBookmarked);
+    showToast({
+      title: nowBookmarked ? 'Saved to bookmarks' : 'Removed from bookmarks',
+      description: `${subject.code} · ${subject.title}`,
+      tone: nowBookmarked ? 'success' : 'info',
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          setBookmarkedSubjectIds(prevIds);
+          setBookmarked(prevIds.includes(subject.id));
+        },
+      },
+    });
+  };
 
   const handlePlayVideo = (idx: number) => {
     setSelectedVideoIdx(idx);
@@ -173,7 +205,7 @@ export function SubjectWorkspace({
           </p>
         </div>
 
-        {/* Top-Right Actions: Exam Rescue + Share + View Syllabus */}
+        {/* Top-Right Actions: Exam Rescue + Bookmark + Share + View Syllabus */}
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             type="button"
@@ -185,6 +217,16 @@ export function SubjectWorkspace({
           </button>
           <button
             type="button"
+            className={`icon-btn ${bookmarked ? 'rs-bookmark-active' : ''}`}
+            title={bookmarked ? 'Remove bookmark' : 'Bookmark subject'}
+            aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark subject'}
+            aria-pressed={bookmarked}
+            onClick={handleToggleBookmark}
+          >
+            <Bookmark size={15} fill={bookmarked ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
             className="icon-btn"
             title="Copy direct share link"
             aria-label="Copy link to this subject"
@@ -193,6 +235,11 @@ export function SubjectWorkspace({
               try {
                 await navigator.clipboard.writeText(url);
                 setCopiedLink(true);
+                showToast({
+                  title: 'Subject link copied',
+                  description: `${subject.code} · ${subject.title}`,
+                  tone: 'success',
+                });
                 window.setTimeout(() => setCopiedLink(false), 2200);
               } catch {
                 window.prompt('Copy link:', url);
@@ -327,6 +374,7 @@ export function SubjectWorkspace({
           <div className="video-cards-grid">
             {videos.map((v, idx) => {
               const thumbUrl = getVideoThumbnailUrl(v.embedUrl, v.thumbnailUrl);
+              const webpThumbUrl = getWebpThumbnailUrl(thumbUrl);
               const isPlaying = selectedVideoIdx === idx;
               return (
                 <div
@@ -340,14 +388,20 @@ export function SubjectWorkspace({
                     aria-label={`Watch ${v.title} inside portal`}
                   >
                     {thumbUrl && !failedThumbs[thumbUrl] ? (
-                      <img
-                        src={thumbUrl}
-                        alt={v.title}
-                        loading="lazy"
-                        onError={() =>
-                          setFailedThumbs((prev) => ({ ...prev, [thumbUrl]: true }))
-                        }
-                      />
+                      <picture>
+                        {webpThumbUrl && <source srcSet={webpThumbUrl} type="image/webp" />}
+                        <img
+                          src={thumbUrl}
+                          alt={v.title}
+                          width={480}
+                          height={270}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() =>
+                            setFailedThumbs((prev) => ({ ...prev, [thumbUrl]: true }))
+                          }
+                        />
+                      </picture>
                     ) : (
                       <div className="video-thumb-fallback">
                         <span className="video-thumb-code">{subject.code}</span>

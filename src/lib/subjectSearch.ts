@@ -316,3 +316,14 @@ export function clearRecentSearches(): void {
     // Ignore
   }
 }
+
+export function restoreRecentSearches(items: string[]): string[] {
+  const clean = items.filter((x) => typeof x === 'string' && x.trim().length >= 2).slice(0, 6);
+  if (typeof window === 'undefined') return clean;
+  try {
+    window.localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(clean));
+  } catch {
+    // Ignore
+  }
+  return clean;
+}

@@ -11,9 +11,11 @@ import type { FlashcardItem } from '../data/sem1Flashcards';
 import {
   clearFlashcardMap,
   getFlashcardMap,
+  restoreFlashcardMap,
   setFlashcardStatus,
   type FlashcardStatus,
 } from '../lib/studyProgress';
+import { useToast } from './ToastProvider';
 
 interface FlashcardDeckProps {
   subjectId: string;
@@ -22,6 +24,7 @@ interface FlashcardDeckProps {
 }
 
 export function FlashcardDeck({ subjectId, subjectTitle, cards }: FlashcardDeckProps) {
+  const { showToast } = useToast();
   const units = useMemo(() => Array.from(new Set(cards.map((c) => c.unit))), [cards]);
   const [unitFilter, setUnitFilter] = useState<string>('ALL');
   const [queueFilter, setQueueFilter] = useState<'all' | 'revise'>('all');
@@ -304,12 +307,25 @@ export function FlashcardDeck({ subjectId, subjectTitle, cards }: FlashcardDeckP
             type="button"
             className="icon-btn"
             onClick={() => {
+              const snapshot = { ...statusMap };
               clearTimer();
               clearFlashcardMap(subjectId);
               setStatusMap({});
               setQueueFilter('all');
               setIndex(0);
               setFlipped(false);
+              showToast({
+                title: 'Flashcard progress reset',
+                description: `${subjectTitle} deck cleared.`,
+                tone: 'info',
+                action: {
+                  label: 'Undo',
+                  onClick: () => {
+                    restoreFlashcardMap(subjectId, snapshot);
+                    setStatusMap(snapshot);
+                  },
+                },
+              });
             }}
             disabled={Object.keys(statusMap).length === 0}
             title="Reset progress for this subject"
