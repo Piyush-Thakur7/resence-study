@@ -18,33 +18,33 @@
 
 :root,
 [data-theme='light'] {
-  --bg: #f7f6f3;
-  --sidebar-bg: #ffffff;
+  --bg: #f8f6f9;
+  --sidebar-bg: #fcfbfd;
   --surface: #ffffff;
-  --surface-subtle: #f1efe9;
-  --header-bg: rgba(247, 246, 243, 0.92);
-  --nav-bg: rgba(255, 255, 255, 0.96);
-  --ink: #161618;
-  --ink-muted: #52525b;
-  --ink-faint: #71717a;
-  --border: rgba(22, 22, 24, 0.085);
-  --border-strong: rgba(22, 22, 24, 0.16);
-  --accent: #2f45d6;
-  --accent-solid: #2f45d6;
-  --accent-hover: #2437b8;
-  --accent-solid-hover: #2437b8;
-  --accent-soft: rgba(47, 69, 214, 0.08);
+  --surface-subtle: #f2edf6;
+  --header-bg: rgba(248, 246, 249, 0.92);
+  --nav-bg: rgba(252, 251, 253, 0.96);
+  --ink: #1a1320;
+  --ink-muted: #574b63;
+  --ink-faint: #7a6e86;
+  --border: rgba(45, 22, 64, 0.09);
+  --border-strong: rgba(45, 22, 64, 0.17);
+  --accent: #5b2378;
+  --accent-solid: #4e1e68;
+  --accent-hover: #44185c;
+  --accent-solid-hover: #3c1552;
+  --accent-soft: rgba(91, 35, 120, 0.085);
   --danger: #b91c1c;
-  --warm-tag: #f3ede2;
-  --warm-tag-ink: #7c4a1d;
+  --warm-tag: #f4ecf7;
+  --warm-tag-ink: #5b2378;
 
-  /* Crisp Solid Editorial Surfaces (no decorative glass mush) */
-  --glass-bg: #ffffff;
+  /* Crisp Solid Editorial Surfaces with Midnight Plum tint */
+  --glass-bg: #fcfbfd;
   --glass-bg-strong: #ffffff;
   --popover-bg: #ffffff;
-  --glass-border: rgba(22, 22, 24, 0.09);
+  --glass-border: rgba(45, 22, 64, 0.095);
   --glass-highlight: transparent;
-  --glass-shadow: 0 1px 2px rgba(22, 22, 24, 0.04);
+  --glass-shadow: 0 1px 2px rgba(34, 15, 49, 0.045);
   --mesh-1: transparent;
   --mesh-2: transparent;
   --mesh-3: transparent;
@@ -62,9 +62,9 @@
   --pastel-butter-bg: #fefce8;
   --pastel-butter-ink: #854d0e;
   --pastel-butter-border: #fef08a;
-  --pastel-lavender-bg: #f3f4ff;
-  --pastel-lavender-ink: #3730a3;
-  --pastel-lavender-border: #e0e7ff;
+  --pastel-lavender-bg: #f5effa;
+  --pastel-lavender-ink: #5b2378;
+  --pastel-lavender-border: #e5d4f2;
   --pastel-peach-bg: #fff7ed;
   --pastel-peach-ink: #9a3412;
   --pastel-peach-border: #ffedd5;
@@ -80,33 +80,33 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0e0f12;
-  --sidebar-bg: #121418;
-  --surface: #16181d;
-  --surface-subtle: #1e2128;
-  --header-bg: rgba(14, 15, 18, 0.92);
-  --nav-bg: rgba(18, 20, 24, 0.96);
-  --ink: #f3f4f6;
-  --ink-muted: #9ca3af;
-  --ink-faint: #6b7280;
-  --border: rgba(255, 255, 255, 0.085);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --accent: #8194ff;
-  --accent-solid: #4458e6;
-  --accent-hover: #a5b4fc;
-  --accent-solid-hover: #3649d4;
-  --accent-soft: rgba(129, 148, 255, 0.12);
+  --bg: #0f0b14;
+  --sidebar-bg: #140f1c;
+  --surface: #191323;
+  --surface-subtle: #231b31;
+  --header-bg: rgba(15, 11, 20, 0.92);
+  --nav-bg: rgba(20, 15, 28, 0.96);
+  --ink: #f5f2f8;
+  --ink-muted: #b0a4bf;
+  --ink-faint: #847794;
+  --border: rgba(216, 180, 254, 0.1);
+  --border-strong: rgba(216, 180, 254, 0.2);
+  --accent: #c89bff;
+  --accent-solid: #6d2892;
+  --accent-hover: #ddbfff;
+  --accent-solid-hover: #5b217d;
+  --accent-soft: rgba(200, 155, 255, 0.13);
   --danger: #f87171;
-  --warm-tag: rgba(251, 191, 36, 0.13);
-  --warm-tag-ink: #fcd34d;
+  --warm-tag: rgba(200, 155, 255, 0.15);
+  --warm-tag-ink: #e0c3ff;
 
-  /* Quiet Graphite Surfaces */
-  --glass-bg: #121418;
-  --glass-bg-strong: #16181d;
-  --popover-bg: #16181d;
-  --glass-border: rgba(255, 255, 255, 0.09);
+  /* Quiet Midnight Plum Obsidian Surfaces */
+  --glass-bg: #140f1c;
+  --glass-bg-strong: #191323;
+  --popover-bg: #191323;
+  --glass-border: rgba(216, 180, 254, 0.11);
   --glass-highlight: transparent;
-  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --glass-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
   --mesh-1: transparent;
   --mesh-2: transparent;
   --mesh-3: transparent;
@@ -5570,12 +5570,12 @@ html[data-theme='dark'] .rs-boot-overlay {
  * ===================================================================== */
 
 ::selection {
-  background: rgba(47, 69, 214, 0.16);
+  background: rgba(91, 35, 120, 0.16);
   color: var(--ink);
 }
 
 [data-theme='dark'] ::selection {
-  background: rgba(129, 148, 255, 0.28);
+  background: rgba(200, 155, 255, 0.28);
   color: #ffffff;
 }
 
@@ -5589,10 +5589,19 @@ textarea {
   outline-offset: 2px;
 }
 
-/* Remove decorative AI mesh gradient from app canvas */
+/* Subtle Midnight Plum top wash on warm paper / deep velvet plum on dark */
 body {
-  background-image: none !important;
   background-color: var(--bg);
+  background-image: linear-gradient(180deg, rgba(78, 30, 104, 0.045) 0%, transparent 280px) !important;
+  background-attachment: scroll !important;
+}
+
+[data-theme='dark'] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(960px 440px at 16% 0%, rgba(109, 40, 146, 0.18), transparent 64%),
+    linear-gradient(180deg, rgba(64, 22, 92, 0.16) 0%, transparent 320px) !important;
+  background-attachment: scroll !important;
 }
 
 /* Tabular numerals for codes, credits, counts, timers, page counters */
@@ -5697,9 +5706,9 @@ body {
 }
 
 .side-sem-btn.active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--surface);
+  background: #2b143b;
+  border-color: #2b143b;
+  color: #faf7fc;
 }
 
 [data-theme='dark'] .side-sem-btn.active {
@@ -5846,7 +5855,7 @@ body {
 }
 
 [data-theme='dark'] .format-filter .pill-btn.active {
-  background: #242833;
+  background: #2d2140;
   color: #ffffff;
 }
 
@@ -5881,14 +5890,14 @@ body {
 }
 
 .app-shell .subject-card:hover {
-  border-color: var(--border-strong) !important;
-  box-shadow: 0 6px 18px rgba(22, 22, 24, 0.065) !important;
+  border-color: rgba(91, 35, 120, 0.32) !important;
+  box-shadow: 0 6px 20px rgba(45, 22, 64, 0.08) !important;
   transform: translateY(-1px);
 }
 
 [data-theme='dark'] .app-shell .subject-card:hover {
-  border-color: rgba(255, 255, 255, 0.22) !important;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35) !important;
+  border-color: rgba(200, 155, 255, 0.28) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.44) !important;
 }
 
 /* Quiet Course Code & Icon Row (no loud purple badges) */
@@ -5998,9 +6007,9 @@ body {
 }
 
 .tab-btn.active {
-  background: var(--ink);
-  color: var(--surface);
-  border-color: var(--ink);
+  background: #2b143b;
+  color: #faf7fc;
+  border-color: #2b143b;
 }
 
 [data-theme='dark'] .tab-btn.active {
@@ -6020,39 +6029,41 @@ body {
   background: var(--accent-solid-hover);
 }
 
-/* Calm Editorial Public Landing Page (zero purple/blue radial glow blobs) */
+/* Calm Editorial Public Landing Page with subtle Midnight Plum shade */
 .rs-landing {
-  --rs-bg: #f7f6f3;
+  --rs-bg: #f8f6f9;
   --rs-surface: #ffffff;
-  --rs-surface-soft: #f1efe9;
-  --rs-ink: #161618;
-  --rs-muted: #52525b;
-  --rs-faint: #71717a;
-  --rs-accent: #2f45d6;
-  --rs-accent-deep: #2f45d6;
-  --rs-accent-soft: rgba(47, 69, 214, 0.08);
-  --rs-border: rgba(22, 22, 24, 0.1);
-  --rs-border-strong: rgba(22, 22, 24, 0.2);
+  --rs-surface-soft: #f2edf6;
+  --rs-ink: #1a1320;
+  --rs-muted: #574b63;
+  --rs-faint: #7a6e86;
+  --rs-accent: #5b2378;
+  --rs-accent-deep: #4e1e68;
+  --rs-accent-soft: rgba(91, 35, 120, 0.085);
+  --rs-border: rgba(45, 22, 64, 0.11);
+  --rs-border-strong: rgba(45, 22, 64, 0.22);
 
   background-color: var(--rs-bg) !important;
-  background-image: none !important;
+  background-image: linear-gradient(180deg, rgba(78, 30, 104, 0.055) 0%, transparent 320px) !important;
 }
 
 [data-theme='dark'] .rs-landing {
-  --rs-bg: #0e0f12;
-  --rs-surface: #16181d;
-  --rs-surface-soft: #1e2128;
-  --rs-ink: #f3f4f6;
-  --rs-muted: #9ca3af;
-  --rs-faint: #6b7280;
-  --rs-accent: #8194ff;
-  --rs-accent-deep: #8194ff;
-  --rs-accent-soft: rgba(129, 148, 255, 0.12);
-  --rs-border: rgba(255, 255, 255, 0.1);
-  --rs-border-strong: rgba(255, 255, 255, 0.2);
+  --rs-bg: #0f0b14;
+  --rs-surface: #191323;
+  --rs-surface-soft: #231b31;
+  --rs-ink: #f5f2f8;
+  --rs-muted: #b0a4bf;
+  --rs-faint: #847794;
+  --rs-accent: #c89bff;
+  --rs-accent-deep: #c89bff;
+  --rs-accent-soft: rgba(200, 155, 255, 0.13);
+  --rs-border: rgba(216, 180, 254, 0.11);
+  --rs-border-strong: rgba(216, 180, 254, 0.22);
 
   background-color: var(--rs-bg) !important;
-  background-image: none !important;
+  background-image:
+    radial-gradient(880px 420px at 14% 0%, rgba(109, 40, 146, 0.2), transparent 64%),
+    linear-gradient(180deg, rgba(64, 22, 92, 0.16) 0%, transparent 340px) !important;
 }
 
 .rs-hero-title {
