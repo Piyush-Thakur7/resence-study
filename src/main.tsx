@@ -17,9 +17,10 @@ window.addEventListener('vite:preloadError', (event) => {
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
+    let userRequestedUpdate = false;
     let reloadingForSw = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloadingForSw) return;
+      if (!userRequestedUpdate || reloadingForSw) return;
       reloadingForSw = true;
       window.location.reload();
     });
@@ -33,6 +34,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
             new CustomEvent('resence-sw-update', {
               detail: {
                 apply: () => {
+                  userRequestedUpdate = true;
                   worker.postMessage({ type: 'SKIP_WAITING' });
                 },
               },
