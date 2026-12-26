@@ -17,7 +17,7 @@ export function applyTheme(mode: ThemeMode): void {
     document.documentElement.setAttribute('data-theme', mode);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', mode === 'dark' ? '#0f1115' : '#f9f8f4');
+      metaTheme.setAttribute('content', mode === 'dark' ? '#0E0F12' : '#F7F6F3');
     }
   }
   try {

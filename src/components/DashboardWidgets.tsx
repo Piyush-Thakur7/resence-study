@@ -30,18 +30,17 @@ export function SidebarProgressCard({ stats }: { stats: StudyStats }) {
         <div className="side-progress-fill" style={{ width: `${Math.max(pct, 2)}%` }} />
       </div>
       <div className="side-progress-metrics">
-        <div title="Active study time inside notes, lectures, flashcards & tests">
-          <strong>{formatStudyDuration(stats.totalStudySeconds)}</strong>
-          <span>Time</span>
-        </div>
-        <div title="Subjects read through to the last page or tested end-to-end">
-          <strong>{stats.subjectsCompleted}</strong>
-          <span>Completed</span>
-        </div>
-        <div title="Flashcards mastered and tests evaluated">
-          <strong>{stats.flashcardsMastered + stats.mocksCompleted}</strong>
-          <span>Mastered</span>
-        </div>
+        <span title="Active study time inside notes, lectures, flashcards & tests">
+          <strong>{formatStudyDuration(stats.totalStudySeconds)}</strong> time
+        </span>
+        <span className="side-metric-dot" aria-hidden="true">·</span>
+        <span title="Subjects read through to the last page or tested end-to-end">
+          <strong>{stats.subjectsCompleted}</strong> done
+        </span>
+        <span className="side-metric-dot" aria-hidden="true">·</span>
+        <span title="Flashcards mastered and tests evaluated">
+          <strong>{stats.flashcardsMastered + stats.mocksCompleted}</strong> mastered
+        </span>
       </div>
     </div>
   );
