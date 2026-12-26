@@ -5,6 +5,7 @@ import { ToastProvider, useToast } from '../src/components/ToastProvider';
 import { EmptyState } from '../src/components/EmptyState';
 import { ProfileSetup } from '../src/components/AuthOnboarding';
 import { PyqHub } from '../src/components/PyqHub';
+import { FlashcardsHub } from '../src/components/FlashcardsHub';
 
 function ToastHarness({ onUndo }: { onUndo: () => void }) {
   const { showToast } = useToast();
@@ -94,5 +95,28 @@ describe('UI Components Integration', () => {
     const loadMoreBtn = screen.getByRole('button', { name: /load \d+ more/i });
     fireEvent.click(loadMoreBtn);
     expect(screen.getByText(/showing 24 of/i)).toBeInTheDocument();
+  });
+
+  it('hides degree and semester pickers in FlashcardsHub when student profile is locked', () => {
+    const onEditProfile = vi.fn();
+    render(
+      <ToastProvider>
+        <FlashcardsHub
+          defaultDegree="bca"
+          defaultSemester={3}
+          lockedProfile={true}
+          specialization="group-a"
+          onEditProfile={onEditProfile}
+          onBack={vi.fn()}
+          onOpenSubject={vi.fn()}
+        />
+      </ToastProvider>
+    );
+
+    expect(screen.queryByRole('group', { name: /degree filter/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: /semester selector/i })).not.toBeInTheDocument();
+    const changeBtn = screen.getByRole('button', { name: /bca · sem iii · change/i });
+    fireEvent.click(changeBtn);
+    expect(onEditProfile).toHaveBeenCalledTimes(1);
   });
 });

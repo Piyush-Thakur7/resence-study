@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Layers } from 'lucide-react';
-import { SUBJECTS, SEMESTERS, type SubjectItem } from '../data/syllabus';
+import { ArrowLeft, Layers, SlidersHorizontal } from 'lucide-react';
+import {
+  SUBJECTS,
+  SEMESTERS,
+  type HonoursTrackKey,
+  type SpecializationKey,
+  type SubjectItem,
+} from '../data/syllabus';
 import { BBA_SUBJECTS, BBA_SEMESTERS } from '../data/bbaSyllabus';
 import { getSubjectFlashcards } from '../data/allFlashcards';
 import { FlashcardDeck } from './FlashcardDeck';
@@ -10,6 +16,10 @@ interface FlashcardsHubProps {
   defaultDegree: DegreeKey;
   defaultSemester: number;
   initialSubjectId?: string | null;
+  lockedProfile?: boolean;
+  specialization?: SpecializationKey;
+  honoursTrack?: HonoursTrackKey;
+  onEditProfile?: () => void;
   onBack: () => void;
   onOpenSubject: (subjectId: string) => void;
 }
@@ -18,18 +28,52 @@ export function FlashcardsHub({
   defaultDegree,
   defaultSemester,
   initialSubjectId,
+  lockedProfile = false,
+  specialization,
+  honoursTrack,
+  onEditProfile,
   onBack,
   onOpenSubject,
 }: FlashcardsHubProps) {
-  const [deg, setDeg] = useState<DegreeKey>(defaultDegree);
-  const [sem, setSem] = useState<number>(defaultSemester);
+  const [guestDeg, setGuestDeg] = useState<DegreeKey>(defaultDegree);
+  const [guestSem, setGuestSem] = useState<number>(defaultSemester);
+
+  const deg: DegreeKey = lockedProfile ? defaultDegree : guestDeg;
+  const sem: number = lockedProfile ? defaultSemester : guestSem;
 
   const semList = deg === 'bca' ? SEMESTERS : BBA_SEMESTERS;
+  const semMeta = useMemo(
+    () => semList.find((s) => s.sem === sem) ?? semList[0],
+    [semList, sem]
+  );
   const pool = useMemo(() => (deg === 'bca' ? SUBJECTS : BBA_SUBJECTS), [deg]);
 
   const semSubjects = useMemo(() => {
-    return pool.filter((s) => s.semester === sem && getSubjectFlashcards(s).length > 0);
-  }, [pool, sem]);
+    return pool.filter((s) => {
+      if (s.semester !== sem) return false;
+      if (getSubjectFlashcards(s).length === 0) return false;
+      if (lockedProfile) {
+        if (
+          semMeta?.hasHonoursTrack &&
+          honoursTrack &&
+          s.honoursTrack &&
+          s.honoursTrack !== 'both' &&
+          s.honoursTrack !== honoursTrack
+        ) {
+          return false;
+        }
+        if (
+          deg === 'bca' &&
+          specialization &&
+          s.category === 'specialization' &&
+          s.specialization !== specialization
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [pool, sem, lockedProfile, semMeta, honoursTrack, deg, specialization]);
 
   const [selectedId, setSelectedId] = useState<string>(() => {
     if (initialSubjectId) {
@@ -55,9 +99,13 @@ export function FlashcardsHub({
     [activeSubject]
   );
 
-  const totalForDeg = useMemo(
-    () => pool.reduce((acc, s) => acc + getSubjectFlashcards(s).length, 0),
-    [pool]
+  const totalCardsForScope = useMemo(
+    () =>
+      (lockedProfile ? semSubjects : pool).reduce(
+        (acc, s) => acc + getSubjectFlashcards(s).length,
+        0
+      ),
+    [lockedProfile, semSubjects, pool]
   );
 
   return (
@@ -80,42 +128,59 @@ export function FlashcardsHub({
               <Layers size={18} /> 3D Active Recall Flashcards
             </h2>
             <p className="fc-sub">
-              {deg.toUpperCase()} library · {totalForDeg} cards across {semList.length} semesters · Select a semester &amp; subject
+              {lockedProfile
+                ? `${deg.toUpperCase()} · Semester ${semMeta?.roman ?? sem} · ${totalCardsForScope} cards across ${semSubjects.length} subjects`
+                : `${deg.toUpperCase()} library · ${totalCardsForScope} cards across ${semList.length} semesters · Select a semester & subject`}
             </p>
           </div>
 
-          <div className="fc-deg-switch" role="group" aria-label="Degree filter">
-            <button
-              type="button"
-              className={`pill-btn ${deg === 'bca' ? 'active' : ''}`}
-              onClick={() => setDeg('bca')}
-            >
-              BCA
-            </button>
-            <button
-              type="button"
-              className={`pill-btn ${deg === 'bba' ? 'active' : ''}`}
-              onClick={() => setDeg('bba')}
-            >
-              BBA
-            </button>
-          </div>
+          {lockedProfile ? (
+            onEditProfile && (
+              <button
+                type="button"
+                className="pill-btn"
+                onClick={onEditProfile}
+                title="Change degree, semester, or specialization in your profile"
+              >
+                <SlidersHorizontal size={13} /> {deg.toUpperCase()} · Sem {semMeta?.roman ?? sem} · Change
+              </button>
+            )
+          ) : (
+            <div className="fc-deg-switch" role="group" aria-label="Degree filter">
+              <button
+                type="button"
+                className={`pill-btn ${deg === 'bca' ? 'active' : ''}`}
+                onClick={() => setGuestDeg('bca')}
+              >
+                BCA
+              </button>
+              <button
+                type="button"
+                className={`pill-btn ${deg === 'bba' ? 'active' : ''}`}
+                onClick={() => setGuestDeg('bba')}
+              >
+                BBA
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="fc-sem-row" role="tablist" aria-label="Semester selector">
-          {semList.map((s) => (
-            <button
-              key={s.sem}
-              type="button"
-              role="tab"
-              aria-selected={sem === s.sem}
-              className={`pill-btn ${sem === s.sem ? 'active' : ''}`}
-              onClick={() => setSem(s.sem)}
-            >
-              Sem {s.roman}
-            </button>
-          ))}
-        </div>
+        {!lockedProfile && (
+          <div className="fc-sem-row" role="tablist" aria-label="Semester selector">
+            {semList.map((s) => (
+              <button
+                key={s.sem}
+                type="button"
+                role="tab"
+                aria-selected={sem === s.sem}
+                className={`pill-btn ${sem === s.sem ? 'active' : ''}`}
+                onClick={() => setGuestSem(s.sem)}
+              >
+                Sem {s.roman}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="fc-subject-chips" role="tablist" aria-label="Subject selector">
           {semSubjects.map((sub) => {
@@ -157,7 +222,7 @@ export function FlashcardsHub({
         </>
       ) : (
         <div className="panel-card">
-          <p className="fc-sub">No flashcards available for this filter.</p>
+          <p className="fc-sub">No flashcards available for this semester yet.</p>
         </div>
       )}
     </section>

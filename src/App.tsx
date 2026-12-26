@@ -1123,6 +1123,10 @@ export function App() {
               <PyqHub
                 initialDegree={degree}
                 initialSemester={selectedSem}
+                lockedProfile={Boolean(profile)}
+                specialization={effectiveSpec}
+                honoursTrack={honoursTrack}
+                onEditProfile={profile ? () => setEditingProfile(true) : undefined}
                 onBack={() => {
                   const p = window.location.pathname;
                   const backDeg: DegreeKey = p.startsWith('/bba/') ? 'bba' : p.startsWith('/bca/') ? 'bca' : degree;
@@ -1135,6 +1139,10 @@ export function App() {
               <FlashcardsHub
                 defaultDegree={degree}
                 defaultSemester={selectedSem}
+                lockedProfile={Boolean(profile)}
+                specialization={effectiveSpec}
+                honoursTrack={honoursTrack}
+                onEditProfile={profile ? () => setEditingProfile(true) : undefined}
                 onBack={goHome}
                 onOpenSubject={(sid) => {
                   const sub =

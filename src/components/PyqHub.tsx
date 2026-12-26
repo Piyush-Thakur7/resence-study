@@ -11,9 +11,11 @@ import {
   FileText,
   Search,
   Share2,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import type { DegreeKey } from '../lib/firebase';
+import type { HonoursTrackKey, SpecializationKey } from '../data/syllabus';
 import {
   ALL_PYQ_ENTRIES,
   OFFICIAL_PYQ_YEARS,
@@ -33,6 +35,10 @@ const PYQ_PAGE_SIZE = 12;
 interface PyqHubProps {
   initialDegree: DegreeKey;
   initialSemester: number;
+  lockedProfile?: boolean;
+  specialization?: SpecializationKey;
+  honoursTrack?: HonoursTrackKey;
+  onEditProfile?: () => void;
   onBack: () => void;
 }
 
@@ -101,16 +107,26 @@ const PYQ_SHORT_ALIASES: Record<string, string[]> = {
   'bba-sec301': ['mis', 'erp'],
 };
 
-export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) {
+export function PyqHub({
+  initialDegree,
+  initialSemester,
+  lockedProfile = false,
+  specialization,
+  honoursTrack,
+  onEditProfile,
+  onBack,
+}: PyqHubProps) {
   const { showToast } = useToast();
   const initState = useMemo(
     () => readInitialPyqFilters(initialDegree, initialSemester),
     [initialDegree, initialSemester]
   );
 
-  const [degree, setDegree] = useState<DegreeKey>(initState.degree);
+  const [guestDegree, setGuestDegree] = useState<DegreeKey>(initState.degree);
   const [paperTab, setPaperTab] = useState<PaperTypeKey>(initState.paperTab);
-  const [semester, setSemester] = useState<number>(initState.semester);
+  const [guestSemester, setGuestSemester] = useState<number>(initState.semester);
+  const degree: DegreeKey = lockedProfile ? initialDegree : guestDegree;
+  const semester: number = lockedProfile ? initialSemester : guestSemester;
   const [subjectId, setSubjectId] = useState<string>(initState.subjectId);
   const [year, setYear] = useState<string>(initState.year);
   const [search, setSearch] = useState<string>(initState.search);
@@ -156,7 +172,34 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
   }, [previewDoc]);
 
   const semesters = useMemo(() => getSemesterMetaList(degree), [degree]);
-  const subjectsForSem = useMemo(() => getCatalogSubjects(degree, semester), [degree, semester]);
+  const subjectsForSem = useMemo(() => {
+    const raw = getCatalogSubjects(degree, semester);
+    if (!lockedProfile) return raw;
+    return raw.filter((s) => {
+      if (
+        honoursTrack &&
+        s.honoursTrack &&
+        s.honoursTrack !== 'both' &&
+        s.honoursTrack !== honoursTrack
+      ) {
+        return false;
+      }
+      if (
+        degree === 'bca' &&
+        specialization &&
+        s.category === 'specialization' &&
+        s.specialization !== specialization
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [degree, semester, lockedProfile, honoursTrack, specialization]);
+
+  const allowedSubjectIds = useMemo(
+    () => (lockedProfile ? new Set(subjectsForSem.map((s) => s.id)) : null),
+    [lockedProfile, subjectsForSem]
+  );
 
   const activeSubjectObj = useMemo(
     () => subjectsForSem.find((s) => s.id === subjectId) ?? null,
@@ -175,6 +218,7 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
       if (item.degree !== degree) return false;
       if (item.paperType !== paperTab) return false;
       if (semester !== 0 && item.semester !== semester) return false;
+      if (allowedSubjectIds && !allowedSubjectIds.has(item.subjectId)) return false;
       if (subjectId !== 'ALL' && item.subjectId !== subjectId) return false;
       if (year !== 'ALL' && item.year !== year) return false;
       if (q) {
@@ -186,7 +230,7 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
       }
       return true;
     });
-  }, [degree, paperTab, semester, subjectId, year, debouncedSearch]);
+  }, [degree, paperTab, semester, allowedSubjectIds, subjectId, year, debouncedSearch]);
 
   const paginatedEntries = useMemo(
     () => filteredEntries.slice(0, visibleLimit),
@@ -195,13 +239,25 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
   const hasMoreEntries = filteredEntries.length > paginatedEntries.length;
 
   const officialCount = useMemo(
-    () => ALL_PYQ_ENTRIES.filter((e) => e.degree === degree && e.paperType === 'official-pyq').length,
-    [degree]
+    () =>
+      ALL_PYQ_ENTRIES.filter(
+        (e) =>
+          e.degree === degree &&
+          e.paperType === 'official-pyq' &&
+          (!lockedProfile || (e.semester === semester && (!allowedSubjectIds || allowedSubjectIds.has(e.subjectId))))
+      ).length,
+    [degree, lockedProfile, semester, allowedSubjectIds]
   );
 
   const modelCount = useMemo(
-    () => ALL_PYQ_ENTRIES.filter((e) => e.degree === degree && e.paperType === 'model-paper').length,
-    [degree]
+    () =>
+      ALL_PYQ_ENTRIES.filter(
+        (e) =>
+          e.degree === degree &&
+          e.paperType === 'model-paper' &&
+          (!lockedProfile || (e.semester === semester && (!allowedSubjectIds || allowedSubjectIds.has(e.subjectId))))
+      ).length,
+    [degree, lockedProfile, semester, allowedSubjectIds]
   );
 
   const hasAnyOfficialInScope = useMemo(
@@ -286,28 +342,41 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
           </p>
         </div>
 
-        <div className="degree-switch" role="group" aria-label="Select Program">
-          <button
-            type="button"
-            className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
-            onClick={() => {
-              setDegree('bca');
-              setSubjectId('ALL');
-            }}
-          >
-            BCA
-          </button>
-          <button
-            type="button"
-            className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
-            onClick={() => {
-              setDegree('bba');
-              setSubjectId('ALL');
-            }}
-          >
-            BBA
-          </button>
-        </div>
+        {lockedProfile ? (
+          onEditProfile && (
+            <button
+              type="button"
+              className="pill-btn"
+              onClick={onEditProfile}
+              title="Change degree, semester, or specialization in your profile"
+            >
+              <SlidersHorizontal size={13} /> {degree.toUpperCase()} · Sem {selectedSemMeta?.roman ?? semester} · Change
+            </button>
+          )
+        ) : (
+          <div className="degree-switch" role="group" aria-label="Select Program">
+            <button
+              type="button"
+              className={`degree-tab ${degree === 'bca' ? 'active' : ''}`}
+              onClick={() => {
+                setGuestDegree('bca');
+                setSubjectId('ALL');
+              }}
+            >
+              BCA
+            </button>
+            <button
+              type="button"
+              className={`degree-tab ${degree === 'bba' ? 'active' : ''}`}
+              onClick={() => {
+                setGuestDegree('bba');
+                setSubjectId('ALL');
+              }}
+            >
+              BBA
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Paper Category Tabs (Model Papers first; University Reference Papers only when available) */}
@@ -354,22 +423,24 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
             />
           </div>
 
-          <select
-            className="pyq-select"
-            aria-label="Filter by Semester"
-            value={semester}
-            onChange={(e) => {
-              setSemester(Number(e.target.value));
-              setSubjectId('ALL');
-            }}
-          >
-            <option value={0}>All Semesters</option>
-            {semesters.map((s) => (
-              <option key={s.sem} value={s.sem}>
-                Semester {s.roman} ({s.sem})
-              </option>
-            ))}
-          </select>
+          {!lockedProfile && (
+            <select
+              className="pyq-select"
+              aria-label="Filter by Semester"
+              value={semester}
+              onChange={(e) => {
+                setGuestSemester(Number(e.target.value));
+                setSubjectId('ALL');
+              }}
+            >
+              <option value={0}>All Semesters</option>
+              {semesters.map((s) => (
+                <option key={s.sem} value={s.sem}>
+                  Semester {s.roman} ({s.sem})
+                </option>
+              ))}
+            </select>
+          )}
 
           <select
             className="pyq-select"
@@ -432,7 +503,7 @@ export function PyqHub({ initialDegree, initialSemester, onBack }: PyqHubProps) 
           actionLabel="Reset filters"
           onAction={() => {
             setSearch('');
-            setSemester(0);
+            if (!lockedProfile) setGuestSemester(0);
             setSubjectId('ALL');
             setYear('ALL');
           }}
