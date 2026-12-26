@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   Bookmark,
   BookOpen,
   Check,
   CheckSquare,
+  Code2,
   Compass,
   Copy,
   ExternalLink,
   Eye,
   FileText,
+  Info,
   Layers,
   Maximize2,
   Minimize2,
@@ -24,6 +27,9 @@ import { PdfCanvasViewer } from './PdfCanvasViewer';
 import { FlashcardDeck } from './FlashcardDeck';
 import { MockTestPanel } from './MockTestPanel';
 import { ExamRescuePanel } from './ExamRescuePanel';
+import { CProgramsPanel } from './CProgramsPanel';
+import { FlowchartDiagram } from './FlowchartDiagram';
+import { UNIT2_LESSON_FLOWCHARTS } from '../data/cPrograms';
 import { getSubjectFlashcards } from '../data/allFlashcards';
 import { getSubjectVideos } from '../data/subjectVideos';
 import {
@@ -45,7 +51,7 @@ import { trackEvent } from '../lib/analytics';
 import { useToast } from './ToastProvider';
 import type { LucideIcon } from 'lucide-react';
 
-export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'flashcards' | 'mock' | 'mcq';
+export type TabKey = 'videos' | 'notes' | 'papers' | 'guide' | 'flashcards' | 'mock' | 'mcq' | 'programs';
 
 interface SubjectWorkspaceProps {
   subject: SubjectItem;
@@ -152,12 +158,14 @@ export function SubjectWorkspace({
   const mockQuestions = isObjective ? getObjectiveMockBank(subject.id) ?? [] : [];
   const hasFlashcards = Boolean(flashcards && flashcards.length > 0);
   const hasMock = mockQuestions.length > 0;
+  const hasCPrograms = subject.id === 'bca-1004t';
   const defaultTab: TabKey = isObjective && hasMock ? 'mock' : 'notes';
 
   let effectiveTab: TabKey = activeTab;
   if (effectiveTab === 'mcq') effectiveTab = hasMock ? 'mock' : defaultTab;
   if (effectiveTab === 'flashcards' && !hasFlashcards) effectiveTab = defaultTab;
   if (effectiveTab === 'mock' && !hasMock) effectiveTab = defaultTab;
+  if (effectiveTab === 'programs' && !hasCPrograms) effectiveTab = defaultTab;
 
   const tabDefs: { key: TabKey; label: string; short: string; icon: LucideIcon; show: boolean }[] = isObjective
     ? [
@@ -170,6 +178,7 @@ export function SubjectWorkspace({
       ]
     : [
         { key: 'notes', label: 'End-Sem Notes', short: 'Notes', icon: BookOpen, show: true },
+        { key: 'programs', label: 'C Programs (20)', short: 'C Code', icon: Code2, show: hasCPrograms },
         { key: 'papers', label: 'Model Papers', short: 'Papers', icon: FileText, show: true },
         { key: 'videos', label: 'Videos', short: 'Videos', icon: PlayCircle, show: true },
         { key: 'guide', label: 'Exam Guide', short: 'Guide', icon: Compass, show: true },
@@ -560,6 +569,74 @@ export function SubjectWorkspace({
 
       {effectiveTab === 'notes' && (
         <div style={{ display: 'grid', gap: '18px' }}>
+          {subject.syllabusStatus === 'pending-official-detail' && (
+            <div className="panel-card sem5-meta-card">
+              <div className="sem5-meta-head">
+                <div>
+                  <span className="eyebrow">Official CCSU NEP Course Structure (Table-X)</span>
+                  <h3 style={{ margin: '4px 0 0', fontSize: '1.08rem' }}>
+                    Verified Course Details — {subject.code}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  onClick={() => setSyllabusModalOpen(true)}
+                >
+                  <Eye size={13} /> Inspect Official Table-X PDF
+                </button>
+              </div>
+
+              <dl className="sem5-meta-grid">
+                <div>
+                  <dt>Course Code</dt>
+                  <dd>
+                    {subject.code}
+                    {subject.practicalCode ? ` / ${subject.practicalCode}` : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Course Title</dt>
+                  <dd>{subject.title}</dd>
+                </div>
+                <div>
+                  <dt>Course Type &amp; Group</dt>
+                  <dd>{subject.courseType}</dd>
+                </div>
+                <div>
+                  <dt>Theory / Practical (L+T · P)</dt>
+                  <dd>{subject.ltp ?? 'Refer to Table-X'}</dd>
+                </div>
+                <div>
+                  <dt>Credits</dt>
+                  <dd>{subject.credits} Credits</dd>
+                </div>
+                <div>
+                  <dt>Assessment</dt>
+                  <dd>
+                    {[
+                      subject.theoryMarks ? `Theory: ${subject.theoryMarks}` : '',
+                      subject.practicalMarks ? `Practical: ${subject.practicalMarks}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="sem5-pending-banner" role="status">
+                <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <strong>Detailed syllabus pending official verification</strong>
+                  <p>
+                    {subject.syllabusOfficialNote ??
+                      'The official CCSU NEP document currently lists course titles, hours, and credits only. Unit-wise official descriptions have not yet been published or verified; no unverified topics are labelled as official.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {subject.noteDocs && subject.noteDocs.length > 0 && (
             <div className="panel-card">
               <h3 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>
@@ -577,19 +654,90 @@ export function SubjectWorkspace({
 
           <div className="panel-card">
             <h3 style={{ margin: '0 0 12px', fontSize: '1.05rem' }}>
-              High-Yield Unit Summary (Exam Point of View)
+              {subject.syllabusStatus === 'pending-official-detail'
+                ? 'Verified Official Summary'
+                : 'High-Yield Unit Summary (Exam Point of View)'}
             </h3>
             <div className="units-list">
-              {subject.unitNotes.map((u) => (
-                <div key={u.unit} className="unit-box">
-                  <h4>{u.unit}</h4>
-                  <p>{u.topics}</p>
-                </div>
-              ))}
+              {subject.unitNotes.map((u) => {
+                const isBca1004Unit2 =
+                  subject.id === 'bca-1004t' && u.unit.startsWith('Unit II');
+                return (
+                  <div key={u.unit} className="unit-box">
+                    <h4>{u.unit}</h4>
+                    <p>{u.topics}</p>
+
+                    {isBca1004Unit2 && (
+                      <div className="u2-flow-section">
+                        <div className="u2-flow-head">
+                          <div>
+                            <span className="eyebrow">Embedded Lesson Diagrams · Same Page</span>
+                            <h5 style={{ margin: '3px 0 0', fontSize: '0.96rem' }}>
+                              Core Control-Structure Flowcharts (Sequence, Selection, Repetition &amp; Nesting)
+                            </h5>
+                          </div>
+                          <button
+                            type="button"
+                            className="pill-btn active"
+                            onClick={() => onTabChange('programs')}
+                          >
+                            <Code2 size={13} /> Open 20 C Programs &amp; Flowcharts →
+                          </button>
+                        </div>
+
+                        <div className="u2-flow-grid">
+                          {UNIT2_LESSON_FLOWCHARTS.map((item) => (
+                            <div key={item.id} className="u2-flow-item">
+                              <div className="u2-flow-copy">
+                                <span className="type-badge">{item.tag}</span>
+                                <p>{item.summary}</p>
+                                <ol className="u2-mini-algo">
+                                  {item.algorithm.map((step, i) => (
+                                    <li key={i}>{step}</li>
+                                  ))}
+                                </ol>
+                              </div>
+                              <FlowchartDiagram spec={item.spec} compact />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
+
+          {subject.supplementaryOutline && (
+            <div className="panel-card sem5-supp-card">
+              <div className="sem5-supp-head">
+                <div>
+                  <span className="sem5-supp-badge">
+                    <Info size={12} /> Supplementary · Not Official CCSU Syllabus
+                  </span>
+                  <h3 style={{ margin: '6px 0 2px', fontSize: '1.05rem' }}>
+                    Additional learning outline
+                  </h3>
+                  <p className="sem5-supp-source">
+                    Source: {subject.supplementaryOutline.source}
+                  </p>
+                </div>
+              </div>
+              <div className="units-list">
+                {subject.supplementaryOutline.units.map((u) => (
+                  <div key={u.unit} className="unit-box">
+                    <h4>{u.unit}</h4>
+                    <p>{u.topics}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
+
+      {effectiveTab === 'programs' && hasCPrograms && <CProgramsPanel />}
 
       {effectiveTab === 'papers' && (
         <div style={{ display: 'grid', gap: '18px' }}>

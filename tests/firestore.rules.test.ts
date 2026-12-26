@@ -99,6 +99,43 @@ describe('Firestore Security Rules (Firebase Emulator Suite)', () => {
     );
   });
 
+  it('allows optional valid avatarId on /users/{userId} and denies oversized or non-string values', async () => {
+    const aliceDb = testEnv.authenticatedContext('alice', {
+      email: 'alice@example.com',
+      email_verified: true,
+    }).firestore();
+
+    // Oversized (> 40 chars) or non-string avatarId must be denied on create
+    await assertFails(
+      setDoc(doc(aliceDb, 'users', 'alice'), {
+        ...validProfile('alice', 'alice@example.com'),
+        avatarId: 'a'.repeat(41),
+      })
+    );
+    await assertFails(
+      setDoc(doc(aliceDb, 'users', 'alice'), {
+        ...validProfile('alice', 'alice@example.com'),
+        avatarId: { id: 'av-05' },
+      })
+    );
+
+    // Creating a profile with a valid avatarId succeeds
+    await assertSucceeds(
+      setDoc(doc(aliceDb, 'users', 'alice'), {
+        ...validProfile('alice', 'alice@example.com'),
+        avatarId: 'av-05',
+      })
+    );
+
+    // Updating to another valid avatarId (up to 40 chars) succeeds
+    await assertSucceeds(updateDoc(doc(aliceDb, 'users', 'alice'), { avatarId: 'a'.repeat(40) }));
+
+    // Oversized (> 40 chars) and non-string avatarId values must be denied on update
+    await assertFails(updateDoc(doc(aliceDb, 'users', 'alice'), { avatarId: 'a'.repeat(41) }));
+    await assertFails(updateDoc(doc(aliceDb, 'users', 'alice'), { avatarId: 12345 }));
+    await assertFails(updateDoc(doc(aliceDb, 'users', 'alice'), { avatarId: null }));
+  });
+
   it('enforces strict user isolation, blocklist check, and bounds on /users/{userId}/sync/progress', async () => {
     const aliceDb = testEnv.authenticatedContext('alice', {
       email: 'alice@example.com',

@@ -77,6 +77,9 @@ import { hasSubjectFlashcards, hasSubjectVideos } from './lib/subjectBadges';
 import { setAnalyticsActor, trackEvent, trackVisit } from './lib/analytics';
 import { LoginGate, ProfileSetup } from './components/AuthOnboarding';
 import { ResenceLogo } from './components/ResenceLogo';
+import { StudentAvatar } from './components/StudentAvatar';
+import { AvatarPicker } from './components/AvatarPicker';
+import { getLocalAvatarId, saveLocalAvatarId } from './data/avatars';
 import { applyTheme, getInitialTheme, type ThemeMode } from './lib/theme';
 import {
   getBookmarkedSubjectIds,
@@ -113,7 +116,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide', 'flashcards', 'mock', 'mcq'];
+const VALID_TABS: TabKey[] = ['videos', 'notes', 'papers', 'guide', 'flashcards', 'mock', 'mcq', 'programs'];
 const VALID_SPECS: SpecializationKey[] = ['group-a', 'group-b', 'group-c'];
 const VALID_TRACKS: HonoursTrackKey[] = ['honours', 'honours-research'];
 
@@ -207,6 +210,8 @@ export function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [localAvatarId, setLocalAvatarId] = useState<string>(() => getLocalAvatarId());
+  const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [guestMode, setGuestMode] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -824,25 +829,40 @@ export function App() {
     </button>
   );
 
+  const activeAvatarId = profile?.avatarId || localAvatarId || '';
+
   const profileChip = user ? (
     <button
       type="button"
       className="profile-chip"
       onClick={() => setEditingProfile(true)}
-      title="Edit profile"
-      aria-label="Edit profile"
+      title="Edit profile & avatar"
+      aria-label="Edit profile and avatar"
     >
-      <UserIcon size={14} /> <span className="profile-name">{firstName}</span>
+      <StudentAvatar avatarId={activeAvatarId} name={firstName} size={22} />{' '}
+      <span className="profile-name">{firstName}</span>
     </button>
   ) : (
-    <button
-      type="button"
-      className="profile-chip"
-      onClick={() => setGuestMode(false)}
-      aria-label="Sign in"
-    >
-      <UserIcon size={14} /> <span className="profile-name">Sign In</span>
-    </button>
+    <div className="profile-chip-group">
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => setAvatarModalOpen(true)}
+        title="Choose student avatar"
+        aria-label="Choose student avatar"
+        style={{ padding: '2px' }}
+      >
+        <StudentAvatar avatarId={activeAvatarId} name="Guest" size={26} />
+      </button>
+      <button
+        type="button"
+        className="profile-chip"
+        onClick={() => setGuestMode(false)}
+        aria-label="Sign in"
+      >
+        <UserIcon size={14} /> <span className="profile-name">Sign In</span>
+      </button>
+    </div>
   );
 
   const resumePill = lastRecent ? (
@@ -1282,15 +1302,28 @@ export function App() {
               </div>
 
               <section className="subjects-hero-bar">
-                <div>
-                  <p className="hero-greeting">
-                    {greeting}, {firstName}
-                  </p>
-                  <h2 className="subjects-heading">
-                    {degree.toUpperCase()} · Semester {semMeta.roman} · {semesterSubjects.length}{' '}
-                    {semesterSubjects.length === 1 ? 'Course' : 'Courses'}
-                  </h2>
-                  {profile && <p className="hero-sub">{profileSummary}</p>}
+                <div className="hero-greeting-row">
+                  {activeAvatarId && (
+                    <button
+                      type="button"
+                      onClick={() => (user ? setEditingProfile(true) : setAvatarModalOpen(true))}
+                      title="Change avatar"
+                      aria-label="Change student avatar"
+                      style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                    >
+                      <StudentAvatar avatarId={activeAvatarId} name={firstName} size={46} />
+                    </button>
+                  )}
+                  <div>
+                    <p className="hero-greeting">
+                      {greeting}, {firstName}
+                    </p>
+                    <h2 className="subjects-heading">
+                      {degree.toUpperCase()} · Semester {semMeta.roman} · {semesterSubjects.length}{' '}
+                      {semesterSubjects.length === 1 ? 'Course' : 'Courses'}
+                    </h2>
+                    {profile && <p className="hero-sub">{profileSummary}</p>}
+                  </div>
                 </div>
 
                 <div className="format-filter" role="group" aria-label="Filter by exam format">
@@ -1452,6 +1485,60 @@ export function App() {
               );
             })}
         </nav>
+      )}
+
+      {/* Guest / Quick Avatar Picker Modal */}
+      {avatarModalOpen && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAvatarModalOpen(false);
+          }}
+        >
+          <div
+            className="modal-card"
+            style={{ maxWidth: '520px' }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose your student avatar"
+          >
+            <div className="modal-header">
+              <div>
+                <strong style={{ fontSize: '1rem' }}>Customize Your Avatar</strong>
+                <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                  Saved on this device · Sign in anytime to sync across devices
+                </div>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setAvatarModalOpen(false)}
+                aria-label="Close avatar picker"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ padding: '16px', display: 'grid', gap: '14px' }}>
+              <AvatarPicker
+                value={localAvatarId}
+                displayName={firstName}
+                onChange={(nextId) => {
+                  setLocalAvatarId(nextId);
+                  saveLocalAvatarId(nextId);
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="download-syllabus-btn"
+                  onClick={() => setAvatarModalOpen(false)}
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

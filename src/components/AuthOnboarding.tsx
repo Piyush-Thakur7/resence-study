@@ -16,6 +16,8 @@ import { BBA_SPECIALIZATION_LABELS } from '../data/bbaSyllabus';
 import type { ThemeMode } from '../lib/theme';
 import { validateDisplayName, validateSemester } from '../lib/validation';
 import { useToast } from './ToastProvider';
+import { AvatarPicker } from './AvatarPicker';
+import { getLocalAvatarId, saveLocalAvatarId } from '../data/avatars';
 
 interface LoginGateProps {
   onGuestContinue: () => void;
@@ -249,6 +251,9 @@ export function ProfileSetup({
   const [honoursTrack, setHonoursTrack] = useState<HonoursTrackKey>(
     (existingProfile?.honoursTrack as HonoursTrackKey) || 'honours'
   );
+  const [avatarId, setAvatarId] = useState<string>(
+    existingProfile?.avatarId || getLocalAvatarId() || ''
+  );
   const { showToast } = useToast();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -280,6 +285,7 @@ export function ProfileSetup({
       displayName: displayName.trim().slice(0, 80),
       email: user.email || '',
       photoURL: user.photoURL || '',
+      avatarId: avatarId || undefined,
       degree,
       semester,
       specialization:
@@ -298,6 +304,7 @@ export function ProfileSetup({
 
     try {
       await saveUserProfile(profile);
+      saveLocalAvatarId(avatarId);
       showToast({
         title: 'Study profile saved',
         description: `${profile.degree.toUpperCase()} · Semester ${profile.semester} ready.`,
@@ -313,7 +320,7 @@ export function ProfileSetup({
 
   return (
     <div className="auth-shell">
-      <form className="auth-card" style={{ maxWidth: '520px' }} onSubmit={handleSubmit} noValidate>
+      <form className="auth-card" style={{ maxWidth: '580px' }} onSubmit={handleSubmit} noValidate>
         <div className="auth-kicker">Student Profile</div>
         <h2 className="auth-title" style={{ fontSize: '1.75rem' }}>
           {existingProfile ? 'Update Your Study Profile' : 'Personalize Your Dashboard'}
@@ -323,6 +330,15 @@ export function ProfileSetup({
         </p>
 
         <div className="form-grid">
+          <div className="form-field">
+            <span>Choose Your Character Avatar</span>
+            <AvatarPicker
+              value={avatarId}
+              displayName={displayName || user.displayName || 'Student'}
+              onChange={setAvatarId}
+            />
+          </div>
+
           <label className="form-field">
             <span>Your Name</span>
             <input

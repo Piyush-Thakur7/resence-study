@@ -14,6 +14,7 @@ rules_version = '2';
 //   - email: string | null (optional, max 254 chars, valid email format or empty)
 //   - emailLower: string (optional, max 254 chars, normalized lowercase email)
 //   - photoURL: string | null (optional, max 2048 chars, http:// or https:// URL)
+//   - avatarId: string (optional, max 40 chars)
 //   - degree: string (optional, must be 'bca' or 'bba')
 //   - semester: int (optional, integer in range 1..8)
 //   - specialization: string (optional, max 60 chars)
@@ -218,6 +219,7 @@ service cloud.firestore {
           'email',
           'emailLower',
           'photoURL',
+          'avatarId',
           'degree',
           'semester',
           'specialization',
@@ -235,6 +237,7 @@ service cloud.firestore {
         (!('email' in data) || data.email == null || data.email == '' || isValidEmail(data.email)) &&
         isValidOptionalString('emailLower', 0, 254) &&
         (!('photoURL' in data) || data.photoURL == null || data.photoURL == '' || isValidUrl(data.photoURL)) &&
+        (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() <= 40)) &&
         (!('degree' in data) || data.degree in ['bca', 'bba']) &&
         (!('semester' in data) || (data.semester is int && data.semester >= 1 && data.semester <= 8)) &&
         isValidOptionalString('specialization', 0, 60) &&

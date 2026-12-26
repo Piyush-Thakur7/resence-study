@@ -48,6 +48,7 @@ export interface UserProfile {
   email: string;
   emailLower?: string;
   photoURL: string;
+  avatarId?: string;
   degree: DegreeKey;
   semester: number;
   specialization: string;
@@ -183,6 +184,7 @@ export async function deleteCurrentUserAccount(): Promise<void> {
       'resence_mocks_v1',
       'resence_offline_pdfs_v1',
       'resence_error_log_v1',
+      'resence_student_avatar_v1',
     ]) {
       try {
         window.localStorage.removeItem(k);
@@ -226,12 +228,14 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
   const now = new Date().toISOString();
   const cleanEmail = profile.email.trim().slice(0, 120);
   const emailLower = cleanEmail.toLowerCase();
+  const cleanAvatarId = (profile.avatarId || '').trim().slice(0, 40);
   const payload: UserProfile = {
     uid: profile.uid,
     displayName: cleanName,
     email: cleanEmail,
     ...(emailLower ? { emailLower } : {}),
     photoURL: profile.photoURL.slice(0, 300),
+    ...(cleanAvatarId ? { avatarId: cleanAvatarId } : {}),
     degree: profile.degree === 'bba' ? 'bba' : 'bca',
     semester: Math.min(8, Math.max(1, Math.floor(profile.semester))),
     specialization: profile.specialization.slice(0, 60),

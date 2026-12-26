@@ -727,6 +727,9 @@ export function getSubjectFlashcards(subject: SubjectItem): FlashcardItem[] {
   if (subject.id === 'bca-1005t-nptel') {
     return [...(SEM1_FLASHCARDS['bca-1005t'] ?? [])];
   }
+  if (subject.id === 'bba-vac101') {
+    return [...(SEM1_FLASHCARDS['bca-1006t'] ?? [])];
+  }
   const combined = [...s1, ...custom, ...extra];
   if (combined.length === 0) return [];
   const seen = new Set<string>();

@@ -19,6 +19,11 @@ export interface UnitNote {
   topics: string;
 }
 
+export interface SupplementaryOutline {
+  source: string;
+  units: UnitNote[];
+}
+
 export interface SubjectItem {
   id: string;
   code: string;
@@ -26,9 +31,13 @@ export interface SubjectItem {
   title: string;
   courseType: string;
   credits: number;
+  ltp?: string;
   theoryMarks?: string;
   practicalMarks?: string;
   syllabusPdf: string;
+  syllabusStatus?: 'official-verified' | 'pending-official-detail';
+  syllabusOfficialNote?: string;
+  supplementaryOutline?: SupplementaryOutline;
   semester: number;
   category: 'core' | 'specialization' | 'elective-or';
   specialization?: SpecializationKey;
@@ -1106,146 +1115,382 @@ const RAW_SUBJECTS: SubjectItem[] = [
     code: 'BCA 5001T',
     practicalCode: 'BCA 5001P',
     title: 'Neural Network',
-    courseType: 'DSEC-VII',
+    courseType: 'DSEC-VII · Group-A Elective – III',
     credits: 5,
+    ltp: '3 (L+T) · 4 P',
     theoryMarks: '75 Ext + 25 Int',
     practicalMarks: '100',
     syllabusPdf: '/syllabus/SEM5_6_STRUCTURE_Syllabus.pdf',
+    syllabusStatus: 'pending-official-detail',
+    syllabusOfficialNote:
+      'Course code, Group-A Elective III title, DSEC-VII classification, 3 (L+T) + 4 P hours, and 5 credits are verified from CCSU NEP BCA Semester V Course Structure (Table-X, p. 11). Detailed unit-wise CCSU syllabus PDF has not yet been published/verified.',
+    supplementaryOutline: {
+      source: 'Standard undergraduate Neural Networks curriculum reference (supplementary — not an official CCSU unit syllabus)',
+      units: [
+        {
+          unit: 'Module 1 · Biological & Artificial Neurons',
+          topics: 'Biological neuron vs McCulloch-Pitts model, artificial neuron architecture, weights, bias, activation functions (Step, Sigmoid, Tanh, ReLU, Softmax), and linear separability.',
+        },
+        {
+          unit: 'Module 2 · Perceptrons & Supervised Learning',
+          topics: 'Single-layer Perceptron learning rule, XOR limitation, ADALINE/MADALINE, Multi-Layer Perceptron (MLP), loss functions (MSE, Cross-Entropy), and gradient descent.',
+        },
+        {
+          unit: 'Module 3 · Backpropagation & Regularization',
+          topics: 'Backpropagation error derivation, chain rule weight updates, vanishing/exploding gradients, momentum, Adam optimizer, dropout, L1/L2 regularization, and batch normalization.',
+        },
+        {
+          unit: 'Module 4 · Deep & Recurrent Architectures (Lab Alignment)',
+          topics: 'Introduction to CNNs, RNNs/LSTMs, associative memory (Hopfield networks), Kohonen Self-Organizing Maps (SOM), and practical implementation in Python/PyTorch/Keras.',
+        },
+      ],
+    },
     semester: 5,
     category: 'specialization',
     specialization: 'group-a',
     videos: [],
     youtubeSearchQuery: 'Neural Networks Perceptron Backpropagation Activation Functions',
-    unitNotes: [{ unit: 'Structure Overview', topics: 'Group-A Elective III (3L+4P, 5 Credits). Covers Perceptrons, MLP, Backpropagation, Activation & Loss functions.' }],
-    examTips: ['Practice Backpropagation weight-update derivation and Activation functions (Sigmoid, ReLU, Tanh).'],
-    expectedQuestions: ['Derive Backpropagation learning rule for a Multi-Layer Perceptron.'],
+    unitNotes: [
+      {
+        unit: 'Verified CCSU Table-X Course Structure',
+        topics: 'DSEC-VII · Group-A Elective – III: Neural Network · Theory BCA 5001T (3 L+T) + Practical BCA 5001P (4 P) · Total 5 Credits. Major Project also initiates in Semester V (evaluated in Semester VI).',
+      },
+    ],
+    examTips: ['Verify final unit-wise syllabus with your CCSU department notice; practice Backpropagation weight updates and activation function derivatives.'],
+    expectedQuestions: ['Practice Topic: Derive Backpropagation weight update rules for a Multi-Layer Perceptron (verify against final CCSU circular).'],
   },
   {
     id: 'bca-5002t',
     code: 'BCA 5002T',
     practicalCode: 'BCA 5002P',
     title: 'Digital Image Processing',
-    courseType: 'DSEC-VIII',
+    courseType: 'DSEC-VIII · Group-A Elective – IV',
     credits: 5,
+    ltp: '3 (L+T) · 4 P',
     theoryMarks: '75 Ext + 25 Int',
     practicalMarks: '100',
     syllabusPdf: '/syllabus/SEM5_6_STRUCTURE_Syllabus.pdf',
+    syllabusStatus: 'pending-official-detail',
+    syllabusOfficialNote:
+      'Course code, Group-A Elective IV title, DSEC-VIII classification, 3 (L+T) + 4 P hours, and 5 credits are verified from CCSU NEP BCA Semester V Course Structure (Table-X, p. 11). Detailed unit-wise CCSU syllabus PDF has not yet been published/verified.',
+    supplementaryOutline: {
+      source: 'Standard undergraduate Digital Image Processing reference (supplementary — not an official CCSU unit syllabus)',
+      units: [
+        {
+          unit: 'Module 1 · Image Fundamentals & Representation',
+          topics: 'Image sensing and acquisition, sampling & quantization, spatial & intensity resolution, pixel neighborhoods (4-, 8-, m-adjacency), distance measures, and color models (RGB, HSV, CMYK).',
+        },
+        {
+          unit: 'Module 2 · Spatial Domain Enhancement',
+          topics: 'Point operations (negative, log, gamma transformations), contrast stretching, histogram processing & equalization, spatial smoothing (mean, Gaussian, median) and sharpening (Laplacian, unsharp masking).',
+        },
+        {
+          unit: 'Module 3 · Frequency Domain & Restoration',
+          topics: '2D Discrete Fourier Transform (DFT), low-pass & high-pass frequency filters (Ideal, Butterworth, Gaussian), noise models, and degradation/restoration filtering.',
+        },
+        {
+          unit: 'Module 4 · Morphology, Edge Detection & Segmentation',
+          topics: 'Morphological operations (erosion, dilation, opening, closing), edge detectors (Sobel, Prewitt, Canny), thresholding (Otsu), region growing, and OpenCV practicals.',
+        },
+      ],
+    },
     semester: 5,
     category: 'specialization',
     specialization: 'group-a',
     videos: [],
     youtubeSearchQuery: 'Digital Image Processing Histogram Equalization Filtering Edge Detection',
-    unitNotes: [{ unit: 'Structure Overview', topics: 'Group-A Elective IV (3L+4P, 5 Credits). Image sampling, enhancement, histogram equalization, spatial/frequency filtering, segmentation.' }],
-    examTips: ['Practice Histogram Equalization numericals and Sobel/Canny edge masks.'],
-    expectedQuestions: ['Perform Histogram Equalization on a given 4×4 grayscale image matrix.'],
+    unitNotes: [
+      {
+        unit: 'Verified CCSU Table-X Course Structure',
+        topics: 'DSEC-VIII · Group-A Elective – IV: Digital Image Processing · Theory BCA 5002T (3 L+T) + Practical BCA 5002P (4 P) · Total 5 Credits.',
+      },
+    ],
+    examTips: ['Verify final unit-wise syllabus with your CCSU department notice; practice Histogram Equalization tables and 3×3 convolution masks.'],
+    expectedQuestions: ['Practice Topic: Perform Histogram Equalization on a 4×4 grayscale image matrix (verify against final CCSU circular).'],
   },
   {
     id: 'bca-5003t',
     code: 'BCA 5003T',
     practicalCode: 'BCA 5003P',
     title: 'Natural Language Processing',
-    courseType: 'DSEC-IX',
+    courseType: 'DSEC-IX · Group-A Elective – V',
     credits: 5,
+    ltp: '3 (L+T) · 4 P',
     theoryMarks: '75 Ext + 25 Int',
     practicalMarks: '100',
     syllabusPdf: '/syllabus/SEM5_6_STRUCTURE_Syllabus.pdf',
+    syllabusStatus: 'pending-official-detail',
+    syllabusOfficialNote:
+      'Course code, Group-A Elective V title, DSEC-IX classification, 3 (L+T) + 4 P hours, and 5 credits are verified from CCSU NEP BCA Semester V Course Structure (Table-X, p. 11). Detailed unit-wise CCSU syllabus PDF has not yet been published/verified.',
+    supplementaryOutline: {
+      source: 'Standard undergraduate NLP curriculum reference (supplementary — not an official CCSU unit syllabus)',
+      units: [
+        {
+          unit: 'Module 1 · Text Preprocessing & Regular Expressions',
+          topics: 'NLP pipeline, tokenization, stop-word removal, stemming (Porter) vs lemmatization, minimum edit distance (Levenshtein), and regex text normalization.',
+        },
+        {
+          unit: 'Module 2 · Language Modeling & Lexical Analysis',
+          topics: 'N-gram language models, Laplace/Add-k smoothing, perplexity, Part-of-Speech (POS) tagging, Hidden Markov Models (HMM), and Viterbi decoding.',
+        },
+        {
+          unit: 'Module 3 · Vector Space & Word Embeddings',
+          topics: 'Bag of Words (BoW), TF-IDF weighting, cosine similarity, Word2Vec (CBOW & Skip-gram), GloVe, and distributed semantic representations.',
+        },
+        {
+          unit: 'Module 4 · Sequence Modeling & NLP Applications',
+          topics: 'Text classification (Naive Bayes, sentiment analysis), Named Entity Recognition (NER), Sequence-to-Sequence with Attention, Transformer overview, and NLTK/spaCy labs.',
+        },
+      ],
+    },
     semester: 5,
     category: 'specialization',
     specialization: 'group-a',
     videos: [],
     youtubeSearchQuery: 'Natural Language Processing NLP Tokenization TF IDF Word2Vec Transformers',
-    unitNotes: [{ unit: 'Structure Overview', topics: 'Group-A Elective V (3L+4P, 5 Credits). Tokenization, N-grams, POS tagging, TF-IDF, Word Embeddings, Sequence models.' }],
-    examTips: ['Practice TF-IDF and N-gram probability calculations.'],
-    expectedQuestions: ['Explain TF-IDF and Word2Vec (CBOW vs Skip-gram) in NLP.'],
+    unitNotes: [
+      {
+        unit: 'Verified CCSU Table-X Course Structure',
+        topics: 'DSEC-IX · Group-A Elective – V: Natural Language Processing · Theory BCA 5003T (3 L+T) + Practical BCA 5003P (4 P) · Total 5 Credits.',
+      },
+    ],
+    examTips: ['Verify final unit-wise syllabus with your CCSU department notice; practice TF-IDF numericals and N-gram probability calculations.'],
+    expectedQuestions: ['Practice Topic: Explain TF-IDF weighting and compare Word2Vec CBOW vs Skip-gram (verify against final CCSU circular).'],
   },
   {
     id: 'bca-5004t',
     code: 'BCA 5004T',
     practicalCode: 'BCA 5004P',
     title: 'Introduction to Data Science',
-    courseType: 'DSEC-X',
+    courseType: 'DSEC-X · Group-B Elective – III',
     credits: 5,
+    ltp: '3 (L+T) · 4 P',
     theoryMarks: '75 Ext + 25 Int',
     practicalMarks: '100',
     syllabusPdf: '/syllabus/SEM5_6_STRUCTURE_Syllabus.pdf',
+    syllabusStatus: 'pending-official-detail',
+    syllabusOfficialNote:
+      'Course code, Group-B Elective III title, DSEC-X classification, 3 (L+T) + 4 P hours, and 5 credits are verified from CCSU NEP BCA Semester V Course Structure (Table-X, p. 11). Detailed unit-wise CCSU syllabus PDF has not yet been published/verified.',
+    supplementaryOutline: {
+      source: 'Standard undergraduate Data Science curriculum reference (supplementary — not an official CCSU unit syllabus)',
+      units: [
+        {
+          unit: 'Module 1 · Data Science Lifecycle & Roles',
+          topics: 'Data Science workflow (problem framing, data acquisition, cleaning, modeling, evaluation, deployment), structured vs unstructured data, and ethical data governance.',
+        },
+        {
+          unit: 'Module 2 · Data Wrangling & Preparation',
+          topics: 'Handling missing values, duplicate detection, outlier treatment (IQR, Z-score), data transformation, merging/reshaping DataFrames in Python (NumPy & Pandas).',
+        },
+        {
+          unit: 'Module 3 · Exploratory Data Analysis & Visualization',
+          topics: 'Summary statistics, correlation & covariance, distribution plots, boxplots, scatter/pair plots, storytelling with Matplotlib & Seaborn.',
+        },
+        {
+          unit: 'Module 4 · Statistical Inference & Introductory Modeling',
+          topics: 'Sampling distributions, confidence intervals, hypothesis testing (t-test, chi-square, ANOVA), baseline regression/classification pipelines, and reproducible notebooks.',
+        },
+      ],
+    },
     semester: 5,
     category: 'specialization',
     specialization: 'group-b',
     videos: [],
     youtubeSearchQuery: 'Introduction to Data Science Lifecycle Pandas NumPy EDA',
-    unitNotes: [{ unit: 'Structure Overview', topics: 'Group-B Elective III (3L+4P, 5 Credits). Data Science lifecycle, data wrangling, EDA, statistical inference.' }],
-    examTips: ['Focus on Data Science workflow diagrams and Pandas data cleaning operations.'],
-    expectedQuestions: ['Explain the Data Science lifecycle from problem framing to deployment.'],
+    unitNotes: [
+      {
+        unit: 'Verified CCSU Table-X Course Structure',
+        topics: 'DSEC-X · Group-B Elective – III: Introduction to Data Science · Theory BCA 5004T (3 L+T) + Practical BCA 5004P (4 P) · Total 5 Credits.',
+      },
+    ],
+    examTips: ['Verify final unit-wise syllabus with your CCSU department notice; revise Data Science lifecycle stages and Pandas cleaning operations.'],
+    expectedQuestions: ['Practice Topic: Explain the end-to-end Data Science lifecycle from problem definition to monitoring (verify against final CCSU circular).'],
   },
   {
     id: 'bca-5005t',
     code: 'BCA 5005T',
     practicalCode: 'BCA 5005P',
     title: 'Time Series Analysis',
-    courseType: 'DSEC-XI',
+    courseType: 'DSEC-XI · Group-B Elective – IV',
     credits: 5,
+    ltp: '3 (L+T) · 4 P',
     theoryMarks: '75 Ext + 25 Int',
     practicalMarks: '100',
     syllabusPdf: '/syllabus/SEM5_6_STRUCTURE_Syllabus.pdf',
+    syllabusStatus: 'pending-official-detail',
+    syllabusOfficialNote:
+      'Course code, Group-B Elective IV title, DSEC-XI classification, 3 (L+T) + 4 P hours, and 5 credits are verified from CCSU NEP BCA Semester V Course Structure (Table-X, p. 11). Detailed unit-wise CCSU syllabus PDF has not yet been published/verified.',
+    supplementaryOutline: {
+      source: 'Standard undergraduate Time Series Analysis reference (supplementary — not an official CCSU unit syllabus)',
+      units: [
+        {
+          unit: 'Module 1 · Components & Decomposition',
+          topics: 'Time series characteristics, secular trend, seasonal variation, cyclical & irregular components, additive vs multiplicative decomposition models.',
+        },
+        {
+          unit: 'Module 2 · Smoothing & Stationarity',
+          topics: 'Moving averages, Simple/Holt/Holt-Winters Exponential Smoothing, strict vs weak stationarity, differencing, and Augmented Dickey-Fuller (ADF) test.',
+        },
+        {
+          unit: 'Module 3 · Autocorrelation & ARIMA Modeling',
+          topics: 'ACF and PACF plots, White Noise, Autoregressive AR(p), Moving Average MA(q), ARMA(p,q), ARIMA(p,d,q), and seasonal SARIMA selection (Box-Jenkins methodology).',
+        },
+        {
+          unit: 'Module 4 · Forecast Evaluation & Lab Implementation',
+          topics: 'Train-test temporal splits, MAE, RMSE, MAPE, residual diagnostics (Ljung-Box), and forecasting in Python (`statsmodels`).',
+        },
+      ],
+    },
     semester: 5,
     category: 'specialization',
     specialization: 'group-b',
     videos: [],
     youtubeSearchQuery: 'Time Series Analysis ARIMA Stationarity Moving Average Forecasting',
-    unitNotes: [{ unit: 'Structure Overview', topics: 'Group-B Elective IV (3L+4P, 5 Credits). Trend, seasonality, stationarity, ACF/PACF, AR, MA, ARMA, ARIMA.' }],
-    examTips: ['Compare Additive vs Multiplicative time-series decomposition.'],
-    expectedQuestions: ['Explain Stationarity, ADF test, and ARIMA(p,d,q) forecasting model.'],
+    unitNotes: [
+      {
+        unit: 'Verified CCSU Table-X Course Structure',
+        topics: 'DSEC-XI · Group-B Elective – IV: Time Series Analysis · Theory BCA 5005T (3 L+T) + Practical BCA 5005P (4 P) · Total 5 Credits.',
+      },
+    ],
+    examTips: ['Verify final unit-wise syllabus with your CCSU department notice; compare Additive vs Multiplicative models and ARIMA(p,d,q) roles.'],
+    expectedQuestions: ['Practice Topic: Explain Stationarity, ADF test, and Box-Jenkins ARIMA(p,d,q) workflow (verify against final CCSU circular).'],
   },
   {
     id: 'bca-5006t',
     code: 'BCA 5006T',
     practicalCode: 'BCA 5006P',
     title: 'Machine Learning',
-    courseType: 'DSEC-XII',
+    courseType: 'DSEC-XII · Group-B Elective – V',
     credits: 5,
+    ltp: '3 (L+T) · 4 P',
     theoryMarks: '75 Ext + 25 Int',
     practicalMarks: '100',
     syllabusPdf: '/syllabus/SEM5_6_STRUCTURE_Syllabus.pdf',
+    syllabusStatus: 'pending-official-detail',
+    syllabusOfficialNote:
+      'Course code, Group-B Elective V title, DSEC-XII classification, 3 (L+T) + 4 P hours, and 5 credits are verified from CCSU NEP BCA Semester V Course Structure (Table-X, p. 11). Detailed unit-wise CCSU syllabus PDF has not yet been published/verified.',
+    supplementaryOutline: {
+      source: 'Standard undergraduate Machine Learning reference (supplementary — not an official CCSU unit syllabus)',
+      units: [
+        {
+          unit: 'Module 1 · ML Foundations & Bias-Variance',
+          topics: 'Supervised, unsupervised, and reinforcement learning paradigms, hypothesis space, overfitting vs underfitting, bias-variance trade-off, and k-fold cross-validation.',
+        },
+        {
+          unit: 'Module 2 · Supervised Regression & Classification',
+          topics: 'Linear & Logistic Regression, k-Nearest Neighbors (k-NN), Naive Bayes, Decision Trees (Entropy/Gini), and Support Vector Machines (margin & kernel trick).',
+        },
+        {
+          unit: 'Module 3 · Ensemble Methods & Unsupervised Learning',
+          topics: 'Bagging (Random Forest), Boosting (AdaBoost, Gradient Boosting), k-Means & Hierarchical Clustering, DBSCAN, and Principal Component Analysis (PCA).',
+        },
+        {
+          unit: 'Module 4 · Evaluation Metrics & Scikit-Learn Labs',
+          topics: 'Confusion Matrix, Precision, Recall, F1-Score, ROC-AUC, MSE/R², hyperparameter tuning (GridSearchCV), and end-to-end scikit-learn pipelines.',
+        },
+      ],
+    },
     semester: 5,
     category: 'specialization',
     specialization: 'group-b',
     videos: [],
     youtubeSearchQuery: 'Machine Learning SVM Random Forest Gradient Boosting',
-    unitNotes: [{ unit: 'Structure Overview', topics: 'Group-B Elective V (3L+4P, 5 Credits). Supervised/unsupervised models, SVM, ensembles, model evaluation.' }],
-    examTips: ['Revise SVM kernel trick, Random Forest bagging, and ROC-AUC curve.'],
-    expectedQuestions: ['Explain Support Vector Machine (SVM) hyperplane and kernel trick.'],
+    unitNotes: [
+      {
+        unit: 'Verified CCSU Table-X Course Structure',
+        topics: 'DSEC-XII · Group-B Elective – V: Machine Learning · Theory BCA 5006T (3 L+T) + Practical BCA 5006P (4 P) · Total 5 Credits.',
+      },
+    ],
+    examTips: ['Verify final unit-wise syllabus with your CCSU department notice; revise SVM kernel trick, Random Forest bagging, and ROC-AUC.'],
+    expectedQuestions: ['Practice Topic: Explain Support Vector Machine (SVM) hyperplane, margin maximization, and kernel trick (verify against final CCSU circular).'],
   },
   {
     id: 'bca-5007t',
     code: 'BCA 5007T',
     title: 'Quantitative Techniques',
-    courseType: 'SEC-VI',
+    courseType: 'SEC-VI · Skill Enhancement Course',
     credits: 2,
+    ltp: '2 (L+T) · 0 P',
     theoryMarks: '75 Ext + 25 Int',
     syllabusPdf: '/syllabus/SEM5_6_STRUCTURE_Syllabus.pdf',
+    syllabusStatus: 'pending-official-detail',
+    syllabusOfficialNote:
+      'Course code BCA 5007T, SEC-VI classification, 2 (L+T) + 0 P hours, and 2 credits are verified from CCSU NEP BCA Semester V Course Structure (Table-X, p. 11). Detailed unit-wise CCSU syllabus PDF has not yet been published/verified.',
+    supplementaryOutline: {
+      source: 'Standard undergraduate Quantitative Techniques reference (supplementary — not an official CCSU unit syllabus)',
+      units: [
+        {
+          unit: 'Module 1 · Number Systems & Arithmetic Aptitude',
+          topics: 'Ratios & proportions, percentages, profit & loss, simple/compound interest, averages, time-work, and time-speed-distance problem solving.',
+        },
+        {
+          unit: 'Module 2 · Combinatorics & Probability',
+          topics: 'Permutations, combinations, set counting, conditional probability, Bayes’ rule, and expected value problems.',
+        },
+        {
+          unit: 'Module 3 · Linear Programming & Optimization',
+          topics: 'Formulating Linear Programming Problems (LPP), feasible region, graphical solution method, Simplex overview, and transportation/assignment basics.',
+        },
+        {
+          unit: 'Module 4 · Data Interpretation & Decision Analysis',
+          topics: 'Reading tables, bar/line/pie charts, decision trees, sensitivity intuition, and timed placement-style quantitative drills.',
+        },
+      ],
+    },
     semester: 5,
     category: 'core',
     videos: [],
     youtubeSearchQuery: 'Quantitative Techniques Aptitude Placement Prep Linear Programming',
-    unitNotes: [{ unit: 'Core SEC-VI', topics: 'Quantitative aptitude, permutation & combination, probability, linear programming & decision analysis.' }],
-    examTips: ['Practice timed numericals on ratios, permutations, and LPP graphical method.'],
-    expectedQuestions: ['Solve a Linear Programming Problem (LPP) using graphical method.'],
+    unitNotes: [
+      {
+        unit: 'Verified CCSU Table-X Course Structure',
+        topics: 'SEC-VI · Quantitative Techniques · Theory BCA 5007T (2 L+T, 0 P) · Total 2 Credits.',
+      },
+    ],
+    examTips: ['Verify final unit-wise syllabus with your CCSU department notice; practice timed arithmetic, combinatorics, and graphical LPP problems.'],
+    expectedQuestions: ['Practice Topic: Formulate and solve a two-variable Linear Programming Problem using the graphical method (verify against final CCSU circular).'],
   },
   {
     id: 'bca-5008r',
     code: 'BCA 5008R',
     title: 'Summer Internship / Capstone Project-I',
-    courseType: 'SEC-VII',
+    courseType: 'SEC-VII · Internship / Capstone',
     credits: 4,
+    ltp: '0 (L+T) · 8 P',
     practicalMarks: '100 (Evaluated in Sem V)',
     syllabusPdf: '/syllabus/SEM5_6_STRUCTURE_Syllabus.pdf',
+    syllabusStatus: 'pending-official-detail',
+    syllabusOfficialNote:
+      'Verified from CCSU NEP Clauses 14.4.1–14.4.2 & Table-X (p. 11): Mandatory field-relevant Summer Internship / Capstone Project-I of 8 Weeks / 120 hours done in the summer break after IVth semester in Industry, Research, or Academic Institute; 0 (L+T) + 8 P, 4 Credits awarded under SEC-VII in Semester V. Detailed evaluation rubric pending official circular.',
+    supplementaryOutline: {
+      source: 'Standard CCSU UG Internship & Viva documentation checklist (supplementary — confirm exact template with your department)',
+      units: [
+        {
+          unit: 'Deliverable 1 · Organization & Training Certificate',
+          topics: 'Completion certificate on official letterhead verifying 8 weeks / 120 hours of field-relevant industry, research, or academic training after Sem IV.',
+        },
+        {
+          unit: 'Deliverable 2 · Structured Project / Internship Report',
+          topics: 'Title page, bonafide certificate, abstract, problem statement, system architecture/methodology, implementation screenshots, test results, and conclusion.',
+        },
+        {
+          unit: 'Deliverable 3 · Presentation & External Viva-Voce',
+          topics: 'Slide deck + working demo explaining tech stack, database/model design, challenges resolved, and individual contribution.',
+        },
+      ],
+    },
     semester: 5,
     category: 'core',
     videos: [],
     youtubeSearchQuery: 'BCA Summer Internship Report Format Viva Presentation',
-    unitNotes: [{ unit: 'Mandatory Summer Break Project', topics: '8 Weeks / 120 hours completed after Sem IV; credited & evaluated in Sem V.' }],
-    examTips: ['Keep project report, completion certificate, and live demo ready for external viva.'],
-    expectedQuestions: ['Viva: Architecture, tech stack, database schema, and your individual contribution.'],
+    unitNotes: [
+      {
+        unit: 'Verified CCSU Table-X & Clauses 14.4.1–14.4.2',
+        topics: 'SEC-VII · BCA 5008R · 8 Weeks / 120 hours completed during the summer break after Semester IV; 0 (L+T) + 8 P · 4 Credits evaluated in Semester V. Note: Major Project (Table-X Row 9) also begins in Semester V for evaluation in Semester VI.',
+      },
+    ],
+    examTips: ['Keep your 8-week / 120-hour completion certificate, bound report, and live demo ready for Semester V external viva.'],
+    expectedQuestions: ['Viva Focus: Architecture, tech stack, individual contribution, testing evidence, and real-world learning outcomes.'],
   },
 
   // ================= SEMESTER VI =================
