@@ -570,23 +570,6 @@ export function App() {
       : semMeta.availableSpecs[0];
   }, [semMeta, selectedSpec]);
 
-  const searchMatches = useMemo(() => {
-    return searchSubjects(activeSubjectsList, deferredQuery);
-  }, [deferredQuery, activeSubjectsList]);
-
-  const searchResults = useMemo(() => searchMatches.map((m) => m.subject), [searchMatches]);
-  const paginatedSearchResults = useMemo(
-    () => searchResults.slice(0, searchPageLimit),
-    [searchResults, searchPageLimit]
-  );
-
-  const otherDegree: DegreeKey = degree === 'bca' ? 'bba' : 'bca';
-  const otherDegreeMatches = useMemo(() => {
-    if (!deferredQuery.trim() || searchResults.length > 0) return [];
-    const list = otherDegree === 'bba' ? BBA_SUBJECTS : BCA_SUBJECTS;
-    return searchSubjects(list, deferredQuery).map((m) => m.subject);
-  }, [deferredQuery, searchResults.length, otherDegree]);
-
   const semesterSubjects = useMemo(() => {
     return activeSubjectsList.filter((s) => {
       if (s.semester !== selectedSem) return false;
@@ -599,6 +582,34 @@ export function App() {
       return true;
     });
   }, [activeSubjectsList, selectedSem, semMeta, honoursTrack, degree, effectiveSpec]);
+
+  // Signed-in students with a configured profile search strictly within their own semester & track;
+  // guests without a profile can search across the full degree catalog.
+  const searchPool = profile ? semesterSubjects : activeSubjectsList;
+
+  const searchMatches = useMemo(() => {
+    return searchSubjects(searchPool, deferredQuery);
+  }, [deferredQuery, searchPool]);
+
+  const searchResults = useMemo(() => searchMatches.map((m) => m.subject), [searchMatches]);
+  const paginatedSearchResults = useMemo(
+    () => searchResults.slice(0, searchPageLimit),
+    [searchResults, searchPageLimit]
+  );
+
+  const otherDegree: DegreeKey = degree === 'bca' ? 'bba' : 'bca';
+  const otherDegreeMatches = useMemo(() => {
+    if (profile || !deferredQuery.trim() || searchResults.length > 0) return [];
+    const list = otherDegree === 'bba' ? BBA_SUBJECTS : BCA_SUBJECTS;
+    return searchSubjects(list, deferredQuery).map((m) => m.subject);
+  }, [profile, deferredQuery, searchResults.length, otherDegree]);
+
+  const searchSuggestionChips = useMemo(() => {
+    if (profile && semesterSubjects.length > 0) {
+      return semesterSubjects.slice(0, 5).map((s) => s.code);
+    }
+    return ['DBMS', 'BCA3002T', 'OS', 'SE', 'CN', 'EVS'];
+  }, [profile, semesterSubjects]);
 
   const mainSubjects = semesterSubjects.filter((s) => s.category !== 'elective-or');
   const orSubjects = semesterSubjects.filter((s) => s.category === 'elective-or');
@@ -733,7 +744,9 @@ export function App() {
     });
   };
 
-  const lastRecent = recentSubjects[0] ?? null;
+  const lastRecent = !profile
+    ? (recentSubjects[0] ?? null)
+    : (recentSubjects.find((r) => r.degree === degree && r.sem === selectedSem) ?? null);
   const openRecent = () => {
     if (!lastRecent) return;
     const sub =
@@ -979,7 +992,11 @@ export function App() {
             <input
               type="search"
               className="search-input"
-              placeholder={`Search ${degree.toUpperCase()} subjects, DBMS, BCA3002T, topics…`}
+              placeholder={
+                profile
+                  ? `Search your ${degree.toUpperCase()} Sem ${semMeta.roman} subjects or topics…`
+                  : `Search ${degree.toUpperCase()} subjects, DBMS, BCA3002T, topics…`
+              }
               aria-label="Search subjects"
               value={query}
               onFocus={() => setSearchFocused(true)}
@@ -1197,8 +1214,16 @@ export function App() {
                   <div style={{ display: 'grid', gap: '16px' }}>
                     <EmptyState
                       icon={Search}
-                      title={`No ${degree.toUpperCase()} subjects matched “${query}”`}
-                      description="Try subject acronyms like DBMS, OS, SE, CN, IKS, or compact codes like BCA3002T."
+                      title={
+                        profile
+                          ? `No Sem ${semMeta.roman} subjects matched “${query}”`
+                          : `No ${degree.toUpperCase()} subjects matched “${query}”`
+                      }
+                      description={
+                        profile
+                          ? `Showing results from your ${degree.toUpperCase()} Semester ${semMeta.roman} courses. Change semester in Profile to search another semester.`
+                          : 'Try subject acronyms like DBMS, OS, SE, CN, IKS, or compact codes like BCA3002T.'
+                      }
                       actionLabel="Clear search"
                       onAction={() => {
                         setQuery('');
@@ -1206,7 +1231,7 @@ export function App() {
                       }}
                     >
                       <div className="recent-search-chips" style={{ justifyContent: 'center', marginTop: '10px' }}>
-                        {['DBMS', 'BCA3002T', 'OS', 'SE', 'CN', 'EVS'].map((suggestion) => (
+                        {searchSuggestionChips.map((suggestion) => (
                           <button
                             key={suggestion}
                             type="button"

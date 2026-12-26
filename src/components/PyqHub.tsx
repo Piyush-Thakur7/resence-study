@@ -456,19 +456,21 @@ export function PyqHub({
             ))}
           </select>
 
-          <select
-            className="pyq-select"
-            aria-label="Filter by Year"
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-          >
-            <option value="ALL">All Years</option>
-            {availableYears.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
+          {availableYears.length > 1 && (
+            <select
+              className="pyq-select"
+              aria-label="Filter by Year"
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+            >
+              <option value="ALL">All Years</option>
+              {availableYears.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -499,7 +501,11 @@ export function PyqHub({
         <EmptyState
           icon={FileArchive}
           title="No papers matched these filters"
-          description="Try clearing your search query or switching to All Semesters to see every available paper."
+          description={
+            lockedProfile
+              ? `Try clearing your search query or switching back to All Subjects for Semester ${selectedSemMeta?.roman ?? semester}.`
+              : 'Try clearing your search query or switching to All Semesters to see every available paper.'
+          }
           actionLabel="Reset filters"
           onAction={() => {
             setSearch('');

@@ -119,4 +119,26 @@ describe('UI Components Integration', () => {
     fireEvent.click(changeBtn);
     expect(onEditProfile).toHaveBeenCalledTimes(1);
   });
+
+  it('hides degree and semester pickers in PyqHub when student profile is locked', () => {
+    const onEditProfile = vi.fn();
+    render(
+      <ToastProvider>
+        <PyqHub
+          initialDegree="bca"
+          initialSemester={3}
+          lockedProfile={true}
+          specialization="group-a"
+          onEditProfile={onEditProfile}
+          onBack={vi.fn()}
+        />
+      </ToastProvider>
+    );
+
+    expect(screen.queryByRole('group', { name: /select program/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /filter by semester/i })).not.toBeInTheDocument();
+    const changeBtn = screen.getByRole('button', { name: /bca · sem iii · change/i });
+    fireEvent.click(changeBtn);
+    expect(onEditProfile).toHaveBeenCalledTimes(1);
+  });
 });
