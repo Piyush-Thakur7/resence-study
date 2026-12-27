@@ -1,4 +1,4 @@
-const CACHE_NAME = 'resence-study-v13';
+const CACHE_NAME = 'resence-study-v14';
 const PDF_CACHE = 'resence-pdfs-v2';
 const MAX_PASSIVE_PDFS = 25;
 const APP_SHELL = [

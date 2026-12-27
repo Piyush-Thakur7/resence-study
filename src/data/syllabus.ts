@@ -815,18 +815,35 @@ const RAW_SUBJECTS: SubjectItem[] = [
         creator: 'CodeWithHarry',
         embedUrl: pl('PLu0W_9lII9agwh1XjRt242xIpHhPT2llg'),
         videoType: 'Lecture-Wise Playlist',
-        coverage: 'Whole Syllabus (Unit 1–4)',
+        coverage: 'Whole Syllabus (Unit 1–3)',
         topicsCovered: 'Core Python, Lists/Tuples/Dicts, File I/O, Exceptions, Tkinter GUI & Matplotlib.',
       },
     ],
     youtubeSearchQuery: 'Python Programming Lists Tuples Dictionaries Tkinter Matplotlib CodeWithHarry',
-    unitNotes: [
-      { unit: 'Core Python & GUI/Viz', topics: 'Data types, loops, functions, strings, list/tuple/set/dict, file handling, Tkinter GUI, Matplotlib plotting.' },
+    noteDocs: [
+      { title: 'Illustrated Study Notes (85 Pages · Full Syllabus)', url: '/resources/sem3/BCA3007T_Illustrated_Study_Notes.pdf' },
+      { title: '40 Solved Questions Bank (45 Pages · 3M/7.5M/15M)', url: '/resources/sem3/BCA3007T_40_Solved_Questions.pdf' },
     ],
-    examTips: ['Compare List vs Tuple vs Set vs Dictionary with mutability and syntax examples.'],
+    modelPaperDocs: [
+      { title: 'Model Paper 1 (Most Probable — Solved)', url: '/resources/sem3/BCA_3007T_Model_Paper_1_Most_Probable.pdf' },
+      { title: 'Model Paper 2 (Most Probable — Solved)', url: '/resources/sem3/BCA_3007T_Model_Paper_2_Most_Probable.pdf' },
+      { title: 'Model Paper 3 (Most Probable — Solved)', url: '/resources/sem3/BCA_3007T_Model_Paper_3_Most_Probable.pdf' },
+    ],
+    unitNotes: [
+      { unit: 'Unit 1 · Core Python, Control Flow & Functions', topics: 'Features, tokens, identifiers, variables, data types, operators & precedence, I/O, conditionals, loops (for/while, break/continue/pass), functions, recursion & lambda.' },
+      { unit: 'Unit 2 · Strings, Collections, Files & Exceptions', topics: 'Strings & slicing, Lists, Tuples, Sets, Dictionaries, comprehensions, File I/O (open/modes/with/CSV) & Exception handling (try/except/else/finally/raise).' },
+      { unit: 'Unit 3 · Modules, Tkinter GUI & Matplotlib', topics: 'Modules & packages (import, math/random/os), Tkinter GUI widgets, geometry managers (pack/grid/place), event callbacks & Matplotlib plots (line, bar, scatter, histogram, pie).' },
+    ],
+    examTips: [
+      'Always write complete, properly indented Python code with sample input/output for 7.5M and 15M questions.',
+      'Compare List vs Tuple vs Set vs Dictionary in a clean table (mutability, ordering, duplicates, syntax).',
+      'Memorize Tkinter skeleton (Tk, widgets, grid/pack, mainloop) and Matplotlib plot boilerplate (plt.plot/bar/xlabel/show).',
+    ],
     expectedQuestions: [
-      'Differentiate between List, Tuple, Set, and Dictionary in Python.',
-      'Write a Python program using file handling / Tkinter GUI / Matplotlib bar & line plots.',
+      'Differentiate between List, Tuple, Set, and Dictionary in Python with examples.',
+      'Explain Exception Handling in Python (try, except, else, finally, raise) with a suitable program.',
+      'Explain Tkinter geometry managers (pack, grid, place) and build a simple GUI form.',
+      'Write a Matplotlib program to plot line, bar, and histogram charts with labels, legend, and title.',
     ],
   },
   {
@@ -2083,7 +2100,7 @@ const RAW_SUBJECTS: SubjectItem[] = [
   },
 ];
 
-const CUSTOM_PDF_SUBJECTS = new Set(['bca-3001t', 'bca-3002t', 'bca-3003t', 'bca-3004t', 'bca-3008c']);
+const CUSTOM_PDF_SUBJECTS = new Set(['bca-3001t', 'bca-3002t', 'bca-3003t', 'bca-3004t', 'bca-3007t', 'bca-3008c']);
 
 function normalizeResourceCode(sub: SubjectItem): string {
   if (sub.id === 'bca-1005t-nptel') return 'BCA1005T';
