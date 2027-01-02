@@ -9,7 +9,7 @@ export function getInitialTheme(): ThemeMode {
   } catch {
     // ignore storage access issues
   }
-  return 'light';
+  return 'dark';
 }
 
 export function applyTheme(mode: ThemeMode): void {
@@ -17,7 +17,7 @@ export function applyTheme(mode: ThemeMode): void {
     document.documentElement.setAttribute('data-theme', mode);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', mode === 'dark' ? '#0F0B14' : '#F8F6F9');
+      metaTheme.setAttribute('content', mode === 'dark' ? '#070707' : '#F8F6F9');
     }
   }
   try {

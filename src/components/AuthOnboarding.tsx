@@ -197,7 +197,7 @@ export function LoginGate({
               const Icon = item.icon;
               return (
                 <li key={item.label} className="rs-feature-item">
-                  <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="library-folder" aria-hidden="true"><Icon size={20} strokeWidth={1.75}/></span>
                   <span>{item.label}</span>
                 </li>
               );
@@ -214,7 +214,7 @@ export function LoginGate({
         <span className="rs-footer-sentiment">Made for students, by students.</span>
         <div className="rs-footer-meta">
           <span>
-            &copy; {currentYear} Resence Study &middot; A product of Resence
+            &copy; {currentYear} Resence Study &middot; <a className="resence-sign" href="https://www.resence.in" target="_blank" rel="noopener noreferrer">by <img src="/resence.png" width="92" height="33" alt="Resence"/></a>
           </span>
           {onOpenPrivacy && (
             <button type="button" className="rs-footer-link" onClick={onOpenPrivacy}>

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
+import './library.css';
 import { ChunkErrorBoundary, tryControlledChunkReload } from './components/ChunkErrorBoundary';
 import { ToastProvider } from './components/ToastProvider';
 import { installGlobalErrorTracking } from './lib/errorTracker';

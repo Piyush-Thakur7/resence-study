@@ -1451,7 +1451,7 @@ export function App() {
             <button type="button" className="text-link-btn" onClick={() => { setAboutTab('privacy'); goView('about'); }}>
               Privacy &amp; Data
             </button>
-            <span>© 2026 Resence</span>
+            <a className="resence-sign" href="https://www.resence.in" target="_blank" rel="noopener noreferrer">by <img src="/resence.png" width="92" height="33" alt="Resence"/></a>
           </div>
         </footer>
       </div>
@@ -1582,7 +1582,7 @@ function SubjectCard({
       <div>
         <div className="subject-top">
           <div className="subject-id-group">
-            <span className="subject-icon-pill" aria-hidden="true">
+            <span className="library-folder" aria-hidden="true">
               <Icon size={15} />
             </span>
             <span className="code-badge">{subject.code}</span>
